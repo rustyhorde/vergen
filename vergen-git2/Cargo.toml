@@ -22,7 +22,6 @@ always_deny = [
     "emit_and_set",
     "rustc",
     "si",
-    "unstable",
 ]
 
 [[package.metadata.cargo-matrix.channel]]
