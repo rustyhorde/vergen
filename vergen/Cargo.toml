@@ -14,7 +14,7 @@ version = "10.1.0"
 [package.metadata.cargo-matrix]
 [[package.metadata.cargo-matrix.channel]]
 name = "default"
-always_deny = ["emit_and_set", "unstable"]
+always_deny = ["emit_and_set"]
 
 [[package.metadata.cargo-matrix.channel]]
 name = "nightly"
