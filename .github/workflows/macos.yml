@@ -1,0 +1,89 @@
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+
+name: 🍎 vergen (macOS) 🍎
+
+# On-demand only: GitHub-hosted macOS runners are capacity constrained (jobs
+# routinely sit queued and are cancelled before a step runs), so macOS is kept
+# out of the main pipeline and out of the required checks. Run it with:
+#
+#   gh workflow run macos.yml --ref <branch>
+#
+# Each job fans out over every crate in the workspace, mirroring the per-crate
+# Linux/Windows pipelines in vergen.yml and vergen_*.yml.
+
+jobs:
+  rustfmt:
+    name: 📌 Formatting 📌
+    # main
+    uses: rustyhorde/workflows/.github/workflows/rustfmt.yml@7a073ab416038755f63ff549d1331c9644d37cd7
+
+  lints-macos:
+    name: 🕳️ Clippy (MacOS) 🕳️
+    needs: rustfmt
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [vergen-lib, vergen, vergen-git2, vergen-gitcl, vergen-gix, vergen-pretty]
+    # main
+    uses: rustyhorde/workflows/.github/workflows/clippy-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
+    with:
+      os: macos-latest
+      channel: nightly
+      target: apple-darwin
+      update: true
+      project: ${{ matrix.project }}
+
+  test-macos:
+    name: 🧪 Test (MacOS) 🧪
+    needs: lints-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [vergen-lib, vergen, vergen-git2, vergen-gitcl, vergen-gix, vergen-pretty]
+        channel: ["1.96.0", "nightly"]
+    # main
+    uses: rustyhorde/workflows/.github/workflows/test-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
+    with:
+      os: macos-latest
+      channel: ${{ matrix.channel }}
+      target: apple-darwin
+      update: true
+      project: ${{ matrix.project }}
+
+  coverage-macos:
+    name: 🧱 Coverage (MacOS) 🧱
+    needs: test-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: vergen-lib
+            run_cmd: ${{ vars.VERGEN_LIB_RUN_CMD }}
+          - project: vergen
+            run_cmd: ${{ vars.VERGEN_RUN_CMD }}
+          - project: vergen-git2
+            run_cmd: ${{ vars.VERGEN_GIT2_RUN_CMD }}
+          - project: vergen-gitcl
+            run_cmd: ${{ vars.VERGEN_GITCL_RUN_CMD }}
+          - project: vergen-gix
+            run_cmd: ${{ vars.VERGEN_GIX_RUN_CMD }}
+          - project: vergen-pretty
+            run_cmd: ${{ vars.VERGEN_PRETTY_RUN_CMD }}
+    # main
+    uses: rustyhorde/workflows/.github/workflows/coverage.yml@7a073ab416038755f63ff549d1331c9644d37cd7
+    with:
+      os: macos-latest
+      channel: nightly
+      target: apple-darwin
+      lcov: true
+      html: true
+      run_cmd: ${{ matrix.run_cmd }}
+    secrets: inherit
