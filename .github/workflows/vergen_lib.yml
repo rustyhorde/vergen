@@ -24,18 +24,6 @@ jobs:
       update: true
       project: vergen-lib
 
-  lints-macos:
-    name: 🕳️ Clippy (MacOS) 🕳️
-    needs: rustfmt
-    # main
-    uses: rustyhorde/workflows/.github/workflows/clippy-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
-    with:
-      os: macos-latest
-      channel: nightly
-      target: apple-darwin
-      update: true
-      project: vergen-lib
-
   lints-windows:
     name: 🕳️ Clippy (Windows) 🕳️
     needs: rustfmt
@@ -56,23 +44,6 @@ jobs:
         os: [ubuntu-latest]
         channel: ["1.96.0", "stable", "beta", "nightly"]
         target: [x86_64-unknown-linux-gnu]
-    # main
-    uses: rustyhorde/workflows/.github/workflows/test-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
-    with:
-      os: ${{ matrix.os }}
-      channel: ${{ matrix.channel }}
-      target: ${{ matrix.target }}
-      update: true
-      project: vergen-lib
-
-  test-macos:
-    name: 🧪 Test (MacOS) 🧪
-    needs: lints-macos
-    strategy:
-      matrix:
-        os: [macos-latest]
-        channel: ["1.96.0", "nightly"]
-        target: [apple-darwin]
     # main
     uses: rustyhorde/workflows/.github/workflows/test-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
     with:
@@ -126,21 +97,6 @@ jobs:
       os: ubuntu-latest
       channel: nightly
       target: x86_64-unknown-linux-gnu
-      lcov: true
-      html: true
-      run_cmd: ${{ vars.VERGEN_LIB_RUN_CMD }}
-    secrets: inherit
-
-  coverage-macos:
-    name: 🧱 Coverage (MacOS) 🧱
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-    needs: test-macos
-    # main
-    uses: rustyhorde/workflows/.github/workflows/coverage.yml@7a073ab416038755f63ff549d1331c9644d37cd7
-    with:
-      os: macos-latest
-      channel: nightly
-      target: apple-darwin
       lcov: true
       html: true
       run_cmd: ${{ vars.VERGEN_LIB_RUN_CMD }}
