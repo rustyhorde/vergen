@@ -287,6 +287,31 @@ impl TestRepos {
         self.clone_path.clone()
     }
 
+    /// Get a `file://` URL for the bare repository, suitable for remote clone testing
+    /// without network access.
+    ///
+    /// # Example
+    /// ```
+    /// # use anyhow::Result;
+    /// # use test_util::TestRepos;
+    /// #
+    /// # pub fn main() -> Result<()> {
+    /// let repo = TestRepos::new(false, false, false)?;
+    /// assert!(repo.url().starts_with("file://"));
+    /// #     Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn url(&self) -> String {
+        let path = self.bare_repo_path.display().to_string().replace('\\', "/");
+        if path.starts_with('/') {
+            format!("file://{path}")
+        } else {
+            // Windows drive paths (C:/...) need an empty authority: file:///C:/...
+            format!("file:///{path}")
+        }
+    }
+
     // Create a new file that is not under git control
     fn create_untracked_file(&mut self) -> Result<()> {
         let file_path = self.clone_path.join("bar.txt");
