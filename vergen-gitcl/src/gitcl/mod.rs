@@ -1623,10 +1623,11 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_works() -> Result<()> {
+        let repo = TestRepos::new(false, false, false)?;
         let gitcl = Gitcl::all()
             // For testing only
             .force_remote(true)
-            .remote_url("https://github.com/rustyhorde/vergen-cl.git")
+            .remote_url(repo.url())
             .describe(true, true, None)
             .build();
         let emitter = Emitter::default().add_instructions(&gitcl)?.test_emit();
@@ -1640,12 +1641,13 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_with_path_works() -> Result<()> {
+        let repo = TestRepos::new(false, false, false)?;
         let remote_path = temp_dir().join("blah");
         let gitcl = Gitcl::all()
             // For testing only
             .force_remote(true)
             .remote_repo_path(&remote_path)
-            .remote_url("https://github.com/rustyhorde/vergen-cl.git")
+            .remote_url(repo.url())
             .describe(true, true, None)
             .build();
         let emitter = Emitter::default().add_instructions(&gitcl)?.test_emit();
@@ -1659,11 +1661,12 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_with_force_local_works() -> Result<()> {
+        let repo = TestRepos::new(false, false, false)?;
         let gitcl = Gitcl::all()
             .force_local(true)
             // For testing only
             .force_remote(true)
-            .remote_url("https://github.com/rustyhorde/vergen-cl.git")
+            .remote_url(repo.url())
             .describe(true, true, None)
             .build();
         let emitter = Emitter::default().add_instructions(&gitcl)?.test_emit();
@@ -1677,11 +1680,12 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_with_tag_works() -> Result<()> {
+        let repo = TestRepos::new(false, false, false)?;
         let gitcl = Gitcl::all()
             // For testing only
             .force_remote(true)
-            .remote_tag("0.3.9")
-            .remote_url("https://github.com/rustyhorde/vergen-cl.git")
+            .remote_tag("0.1.0")
+            .remote_url(repo.url())
             .describe(true, true, None)
             .build();
         let emitter = Emitter::default().add_instructions(&gitcl)?.test_emit();
@@ -1695,12 +1699,13 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_with_depth_works() -> Result<()> {
+        let repo = TestRepos::new(false, false, false)?;
         let gitcl = Gitcl::all()
             // For testing only
             .force_remote(true)
             .fetch_depth(200)
-            .remote_tag("0.3.9")
-            .remote_url("https://github.com/rustyhorde/vergen-cl.git")
+            .remote_tag("0.1.0")
+            .remote_url(repo.url())
             .describe(true, true, None)
             .build();
         let emitter = Emitter::default().add_instructions(&gitcl)?.test_emit();
