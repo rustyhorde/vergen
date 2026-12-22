@@ -13,26 +13,26 @@ members = [
 
 [workspace.dependencies]
 anyhow = "1.0.105"
-bon = "3.10.3"
+bon = "3.11.0"
 cargo_metadata = "0.23.1"
-console = "0.16.6"
+console = "0.16.8"
 convert_case = "0.12.0"
-git2-rs = { version = "0.21.0", package = "git2", default-features = false }
+git2-rs = { version = "0.22.0", package = "git2", default-features = false }
 gix = { version = "0.91.0", default-features = false, features = [
     "revision",
     "worktree-mutation",
     "blocking-network-client",
     "sha1",
 ] }
-rand = { version = "0.10.4" }
+rand = { version = "0.10.5" }
 regex = { version = "1.13.2" }
 rkyv = { version = "0.8.18", features = ["std"] }
 rustc_version = "0.4.1"
 rustversion = "1.0.23"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 serial_test = "4.0.1"
-sysinfo = "0.40.4"
+sysinfo = "0.40.5"
 temp-env = "0.3.6"
 test_util = { path = "test_util" }
 time = { version = "0.3.55", features = [
@@ -40,11 +40,11 @@ time = { version = "0.3.55", features = [
     "local-offset",
     "parsing",
 ] }
-tracing = { version = "0.1.44", features = [
+tracing = { version = "0.1.45", features = [
     "max_level_trace",
     "release_max_level_trace",
 ] }
-tracing-subscriber = { version = "0.3.23", features = ["fmt"] }
-vergen = { version = "10.1.0", path = "vergen", default-features = false }
-vergen-gix = { version = "10.1.0", path = "vergen-gix" }
-vergen-lib = { version = "10.1.0", path = "vergen-lib" }
+tracing-subscriber = { version = "0.3.24", features = ["fmt"] }
+vergen = { version = "10.2.0", path = "vergen", default-features = false }
+vergen-gix = { version = "10.2.0", path = "vergen-gix" }
+vergen-lib = { version = "10.2.0", path = "vergen-lib" }

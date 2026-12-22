@@ -592,21 +592,8 @@ impl Git2 {
                     cargo_warning,
                 );
             } else {
-                let mut status_options = StatusOptions::new();
-
-                _ = status_options.include_untracked(dirty.include_untracked());
-                let statuses = repo.statuses(Some(&mut status_options))?;
-
-                let n_dirty = statuses
-                    .iter()
-                    .filter(|each_status| !each_status.status().is_ignored())
-                    .count();
-
-                add_map_entry(
-                    VergenKey::GitDirty,
-                    format!("{}", n_dirty > 0),
-                    cargo_rustc_env,
-                );
+                let is_dirty = Self::is_dirty(&repo, dirty.include_untracked())?;
+                add_map_entry(VergenKey::GitDirty, is_dirty.to_string(), cargo_rustc_env);
             }
         }
 
@@ -620,32 +607,46 @@ impl Git2 {
                 );
             } else {
                 let mut describe_opts = DescribeOptions::new();
-                let mut format_opts = DescribeFormatOptions::new();
 
                 _ = describe_opts.show_commit_oid_as_fallback(true);
-
-                if describe.dirty() {
-                    _ = format_opts.dirty_suffix("-dirty");
-                }
 
                 if describe.tags() {
                     _ = describe_opts.describe_tags();
                 }
 
                 if let Some(pattern) = *describe.match_pattern() {
-                    _ = describe_opts.pattern(pattern);
+                    _ = describe_opts.pattern(pattern)?;
                 }
 
-                let describe = repo
-                    .describe(&describe_opts)
-                    .map(|x| x.format(Some(&format_opts)).map_err(Error::from))??;
-                add_map_entry(VergenKey::GitDescribe, describe, cargo_rustc_env);
+                // Describe the HEAD commit rather than using `Repository::describe`.
+                // The latter runs a status that can rewrite the index, with no way
+                // to opt out, so the dirty suffix is determined separately.
+                let mut description = commit
+                    .as_object()
+                    .describe(&describe_opts)?
+                    .format(Some(&DescribeFormatOptions::new()))?;
+                if describe.dirty() && Self::is_dirty(&repo, false)? {
+                    description.push_str("-dirty");
+                }
+                add_map_entry(VergenKey::GitDescribe, description, cargo_rustc_env);
             }
         }
 
         self.cleanup();
 
         Ok(())
+    }
+
+    /// Check for uncommitted changes, without modifying the index
+    fn is_dirty(repo: &Repository, include_untracked: bool) -> Result<bool> {
+        let mut status_options = StatusOptions::new();
+        _ = status_options
+            .include_untracked(include_untracked)
+            .update_index(false);
+        let statuses = repo.statuses(Some(&mut status_options))?;
+        Ok(statuses
+            .iter()
+            .any(|each_status| !each_status.status().is_ignored()))
     }
 
     fn add_rerun_if_changed(
@@ -697,7 +698,7 @@ impl Git2 {
             let mut found_head = false;
             for (local, _bt) in locals.filter_map(std::result::Result::ok) {
                 if local.is_head()
-                    && let Some(name) = local.name()?
+                    && let Ok(name) = local.name()
                 {
                     add_map_entry(VergenKey::GitBranch, name, cargo_rustc_env);
                     found_head = !add_default;
