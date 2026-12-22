@@ -9,6 +9,7 @@
 #   cargo rake most clean                add cargo clean
 #   cargo rake all                       everything (puc + most + audit + clean)
 #   cargo rake daily                     alias for all (morning full-pipeline run)
+#   cargo rake release                   publish, tag, push and create the GitHub release
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -262,6 +263,37 @@ name = "rm lcov.info"
 fish = "rm -f lcov.info"
 sh = "rm -f lcov.info"
 ps = "Remove-Item -Force lcov.info -ErrorAction Ignore"
+
+# ---------------------------------------------------------------------------
+# release
+#
+# Run from an up-to-date master once CI has passed. Publishes the crates, then
+# tags, pushes to every remote and creates the GitHub release, stopping at the
+# first failure. Finished steps are skipped on a rerun. Not part of any
+# aggregate, because a publish can't be undone.
+#
+# The GitHub release notes are generated, unless RELEASE_NOTES names a file.
+# ---------------------------------------------------------------------------
+
+[[target.release.command]]
+name = "check"
+cmd = ["sh", "scripts/release.sh", "check"]
+
+[[target.release.command]]
+name = "publish"
+cmd = ["sh", "scripts/release.sh", "publish"]
+
+[[target.release.command]]
+name = "tag"
+cmd = ["sh", "scripts/release.sh", "tag"]
+
+[[target.release.command]]
+name = "push"
+cmd = ["sh", "scripts/release.sh", "push"]
+
+[[target.release.command]]
+name = "github"
+cmd = ["sh", "scripts/release.sh", "github"]
 
 # ---------------------------------------------------------------------------
 # aggregates
