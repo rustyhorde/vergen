@@ -45,6 +45,6 @@ tracing = { version = "0.1.45", features = [
     "release_max_level_trace",
 ] }
 tracing-subscriber = { version = "0.3.24", features = ["fmt"] }
-vergen = { version = "10.2.0", path = "vergen", default-features = false }
-vergen-gix = { version = "10.2.0", path = "vergen-gix" }
-vergen-lib = { version = "10.2.0", path = "vergen-lib" }
+vergen = { version = "10.2.1", path = "vergen", default-features = false }
+vergen-gix = { version = "10.2.1", path = "vergen-gix" }
+vergen-lib = { version = "10.2.1", path = "vergen-lib" }
