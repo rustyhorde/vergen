@@ -18,14 +18,30 @@ pub const VERGEN_IDEMPOTENT_DEFAULT: &str = "VERGEN_IDEMPOTENT_OUTPUT";
 /// mistaken for deliberately idempotent output.
 pub const VERGEN_UNAVAILABLE_DEFAULT: &str = "VERGEN_UNAVAILABLE";
 
-#[cfg(any(
-    feature = "build",
-    feature = "cargo",
-    feature = "git",
-    feature = "rustc",
-    feature = "si"
-))]
-pub use self::features::*;
+#[cfg(feature = "build")]
+pub use crate::constants::features::{
+    BUILD_DATE_NAME, BUILD_TIMESTAMP_NAME, BUILD_TIMESTAMP_UNIX_NAME,
+};
+#[cfg(feature = "cargo")]
+pub use crate::constants::features::{
+    CARGO_DEBUG, CARGO_DEPENDENCIES, CARGO_FEATURES, CARGO_OPT_LEVEL, CARGO_TARGET_TRIPLE,
+};
+#[cfg(feature = "git")]
+pub use crate::constants::features::{
+    GIT_BRANCH_NAME, GIT_COMMIT_AUTHOR_EMAIL, GIT_COMMIT_AUTHOR_NAME, GIT_COMMIT_COUNT,
+    GIT_COMMIT_DATE_NAME, GIT_COMMIT_MESSAGE, GIT_COMMIT_TIMESTAMP_NAME,
+    GIT_COMMIT_TIMESTAMP_UNIX_NAME, GIT_DESCRIBE_NAME, GIT_DIRTY_NAME, GIT_SHA_NAME,
+};
+#[cfg(feature = "rustc")]
+pub use crate::constants::features::{
+    RUSTC_CHANNEL_NAME, RUSTC_COMMIT_DATE, RUSTC_COMMIT_HASH, RUSTC_HOST_TRIPLE_NAME,
+    RUSTC_LLVM_VERSION, RUSTC_SEMVER_NAME,
+};
+#[cfg(feature = "si")]
+pub use crate::constants::features::{
+    SYSINFO_CPU_BRAND, SYSINFO_CPU_CORE_COUNT, SYSINFO_CPU_FREQUENCY, SYSINFO_CPU_NAME,
+    SYSINFO_CPU_VENDOR, SYSINFO_MEMORY, SYSINFO_NAME, SYSINFO_OS_VERSION, SYSINFO_USER,
+};
 
 /// The names used by [`crate::VergenKey`] for each enabled output
 #[cfg(any(
@@ -166,7 +182,27 @@ pub mod features {}
     )
 ))]
 mod test {
-    use super::*;
+    #[cfg(feature = "build")]
+    use crate::constants::{BUILD_DATE_NAME, BUILD_TIMESTAMP_NAME, BUILD_TIMESTAMP_UNIX_NAME};
+    #[cfg(feature = "cargo")]
+    use crate::constants::{CARGO_FEATURES, CARGO_TARGET_TRIPLE};
+    #[cfg(feature = "git")]
+    use crate::constants::{
+        GIT_BRANCH_NAME, GIT_COMMIT_AUTHOR_EMAIL, GIT_COMMIT_AUTHOR_NAME, GIT_COMMIT_COUNT,
+        GIT_COMMIT_DATE_NAME, GIT_COMMIT_MESSAGE, GIT_COMMIT_TIMESTAMP_NAME,
+        GIT_COMMIT_TIMESTAMP_UNIX_NAME, GIT_DESCRIBE_NAME, GIT_DIRTY_NAME, GIT_SHA_NAME,
+    };
+    #[cfg(feature = "rustc")]
+    use crate::constants::{
+        RUSTC_CHANNEL_NAME, RUSTC_COMMIT_DATE, RUSTC_COMMIT_HASH, RUSTC_HOST_TRIPLE_NAME,
+        RUSTC_LLVM_VERSION, RUSTC_SEMVER_NAME,
+    };
+    #[cfg(feature = "si")]
+    use crate::constants::{
+        SYSINFO_CPU_BRAND, SYSINFO_CPU_CORE_COUNT, SYSINFO_CPU_FREQUENCY, SYSINFO_CPU_NAME,
+        SYSINFO_CPU_VENDOR, SYSINFO_MEMORY, SYSINFO_NAME, SYSINFO_OS_VERSION, SYSINFO_USER,
+    };
+    use crate::constants::{VERGEN_IDEMPOTENT_DEFAULT, VERGEN_UNAVAILABLE_DEFAULT};
 
     #[test]
     fn placeholder_constants_dont_change() {

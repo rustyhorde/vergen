@@ -6,10 +6,10 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::cargo_builder::Empty;
+use crate::feature::cargo::cargo_builder::Empty;
 #[cfg(feature = "cargo_metadata")]
-use self::cargo_builder::SetDependencies;
-use self::cargo_builder::{SetDebug, SetFeatures, SetOptLevel, SetTargetTriple};
+use crate::feature::cargo::cargo_builder::SetDependencies;
+use crate::feature::cargo::cargo_builder::{SetDebug, SetFeatures, SetOptLevel, SetTargetTriple};
 #[cfg(feature = "cargo_metadata")]
 use anyhow::anyhow;
 use anyhow::{Error, Result};
@@ -18,7 +18,7 @@ use bon::Builder;
 use cargo_metadata::{DepKindInfo, DependencyKind, MetadataCommand, Package, PackageId};
 #[cfg(feature = "cargo_metadata")]
 use regex::Regex;
-use std::env;
+use std::{env, ffi::OsString};
 #[cfg(feature = "cargo_metadata")]
 use vergen_lib::constants::CARGO_DEPENDENCIES;
 use vergen_lib::{
@@ -113,7 +113,10 @@ use vergen_lib::{
 /// ```
 ///
 #[derive(Builder, Clone, Copy, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Cargo {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -237,8 +240,9 @@ impl Cargo {
         self.debug || self.features || self.opt_level || self.target_triple || self.dependencies
     }
 
-    fn is_cargo_feature(var: (String, String)) -> Option<String> {
-        let (k, _) = var;
+    fn is_cargo_feature(var: (OsString, OsString)) -> Option<String> {
+        // Cargo's own names are always valid UTF-8, so skip any that aren't
+        let k = var.0.into_string().ok()?;
         if k.starts_with("CARGO_FEATURE_") {
             Some(k.replace("CARGO_FEATURE_", "").to_lowercase())
         } else {
@@ -341,7 +345,8 @@ impl Cargo {
     #[allow(
         clippy::unnecessary_wraps,
         clippy::unused_self,
-        clippy::trivially_copy_pass_by_ref
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the signature matches the `cargo_metadata` variant"
     )]
     fn add_dependencies(&self, _cargo_rustc_env: &mut CargoRustcEnvMap) -> Result<()> {
         Ok(())
@@ -363,7 +368,11 @@ impl Cargo {
     }
 
     #[cfg(not(feature = "cargo_metadata"))]
-    #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
+    #[allow(
+        clippy::unused_self,
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the signature matches the `cargo_metadata` variant"
+    )]
     fn add_default_dependencies(
         &self,
         _config: &DefaultConfig,
@@ -412,7 +421,7 @@ impl AddEntries for Cargo {
                     add_map_entry(VergenKey::CargoFeatures, value, cargo_rustc_env);
                 } else {
                     let features: Vec<String> =
-                        env::vars().filter_map(Self::is_cargo_feature).collect();
+                        env::vars_os().filter_map(Self::is_cargo_feature).collect();
                     let feature_str = features.join(",");
                     add_map_entry(VergenKey::CargoFeatures, feature_str, cargo_rustc_env);
                 }
@@ -498,17 +507,40 @@ impl AddEntries for Cargo {
 
 #[cfg(test)]
 mod test {
-    use super::Cargo;
     use crate::Emitter;
+    use crate::feature::cargo::Cargo;
     use anyhow::Result;
     use serial_test::serial;
     use std::io::Write;
     use test_util::{with_cargo_vars, with_cargo_vars_ext};
     use vergen_lib::{count_idempotent, count_unavailable};
 
+    // `env::vars` panics on a value that isn't valid UTF-8, even an unrelated one
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[cfg(unix)]
+    fn non_utf8_environment_is_ok() -> Result<()> {
+        use std::{ffi::OsStr, os::unix::prelude::OsStrExt};
+        use temp_env::with_var;
+
+        let value = OsStr::from_bytes(&[0x66, 0x80]);
+        with_var("VERGEN_TEST_NOT_UTF8", Some(value), || {
+            with_cargo_vars(|| {
+                let cargo = Cargo::builder().features(true).build();
+                let emitter = Emitter::default().add_instructions(&cargo)?.test_emit();
+                assert_eq!(1, emitter.cargo_rustc_env_map().len());
+                Ok(())
+            })
+        })
+    }
+
+    #[test]
+    #[serial]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn cargo_clone_works() -> Result<()> {
         let cargo = Cargo::all_cargo();
         let another = cargo.clone();

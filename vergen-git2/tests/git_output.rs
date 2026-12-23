@@ -1,3 +1,33 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
+//! Check the `VERGEN_GIT_*` instructions as cargo sees them
+
+#![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
+
 mod test_git_git2 {
     use std::sync::LazyLock;
 
@@ -93,7 +123,7 @@ cargo:rerun-if-env-changed=VERGEN_IDEMPOTENT
 cargo:rerun-if-env-changed=VERGEN_DEFAULT_ON_ERROR
 cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
     });
-    static GIT_REGEX_INST: LazyLock<Regex> = LazyLock::new(|| {
+    fn git_regex_inst() -> Result<Regex> {
         let re_str = [
             *GIT_BRANCH_RE_STR,
             *GIT_CAE_RE_STR,
@@ -107,9 +137,9 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             *GIT_DIRTY_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static GIT_REGEX_SHORT_INST: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn git_regex_short_inst() -> Result<Regex> {
         let re_str = [
             *GIT_BRANCH_RE_STR,
             *GIT_CAE_RE_STR,
@@ -123,9 +153,9 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             *GIT_DIRTY_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static GIT_REGEX_IDEM_INST: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn git_regex_idem_inst() -> Result<Regex> {
         let re_str = [
             *GIT_BRANCH_RE_STR,
             *GIT_CAE_RE_STR,
@@ -139,9 +169,9 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             *GIT_DIRTY_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static ALL_UNAVAILABLE_OUTPUT: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn all_unavailable_output() -> Result<Regex> {
         let re_str = [
             *GIT_BRANCH_UNAVAIL_RE_STR,
             *GIT_COMMIT_AUTHOR_EMAIL_UNAVAIL_RE_STR,
@@ -156,10 +186,11 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             *WARNINGS_RERUN_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static ALL_WARNING_OUTPUT: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(&WARNINGS_ONLY_RE_STR).unwrap());
+        Ok(Regex::new(&re_str)?)
+    }
+    fn all_warning_output() -> Result<Regex> {
+        Ok(Regex::new(&WARNINGS_ONLY_RE_STR)?)
+    }
 
     fn repo_exists() -> Result<bool> {
         let curr_dir = current_dir()?;
@@ -178,7 +209,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
         assert!(!failed);
-        assert!(ALL_WARNING_OUTPUT.is_match(&output));
+        assert!(all_warning_output()?.is_match(&output));
         Ok(())
     }
 
@@ -194,7 +225,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
         assert!(!failed);
-        assert!(ALL_UNAVAILABLE_OUTPUT.is_match(&output));
+        assert!(all_unavailable_output()?.is_match(&output));
         Ok(())
     }
 
@@ -212,27 +243,25 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
         assert!(!failed);
         // Outside a worktree, default_on_error emits the unavailable placeholder
         // (same as idempotent) rather than leaving the vars unset.
-        assert!(ALL_UNAVAILABLE_OUTPUT.is_match(&output));
+        assert!(all_unavailable_output()?.is_match(&output));
         Ok(())
     }
 
     #[test]
     #[serial]
     fn git_all_output_default_on_error_env() -> Result<()> {
-        with_var("VERGEN_DEFAULT_ON_ERROR", Some("true"), || {
+        with_var("VERGEN_DEFAULT_ON_ERROR", Some("true"), || -> Result<()> {
             let mut stdout_buf = vec![];
             let mut git2 = Git2::all_git();
             let _ = git2.at_path(temp_dir());
             let failed = Emitter::default()
-                .add_instructions(&git2)
-                .unwrap()
-                .emit_to(&mut stdout_buf)
-                .unwrap();
+                .add_instructions(&git2)?
+                .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
             assert!(!failed);
-            assert!(ALL_UNAVAILABLE_OUTPUT.is_match(&output));
-        });
-        Ok(())
+            assert!(all_unavailable_output()?.is_match(&output));
+            Ok(())
+        })
     }
 
     #[test]
@@ -250,7 +279,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         assert!(!failed);
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(GIT_REGEX_INST.is_match(&output));
+        assert!(git_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -265,7 +294,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
         let output = String::from_utf8_lossy(&stdout_buf);
         assert!(!failed);
         assert!(repo_exists().is_ok());
-        assert!(GIT_REGEX_INST.is_match(&output));
+        assert!(git_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -281,7 +310,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         assert!(!failed);
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(GIT_REGEX_SHORT_INST.is_match(&output));
+        assert!(git_regex_short_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -304,22 +333,23 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             Ok(failed)
         }();
 
-        check_local_result(result, &stdout_buf);
-        Ok(())
+        check_local_result(result, &stdout_buf)
     }
 
     #[cfg(target_os = "windows")]
-    fn check_local_result(result: Result<bool>, stdout_buf: &[u8]) {
-        assert!(result.is_ok());
+    fn check_local_result(result: Result<bool>, stdout_buf: &[u8]) -> Result<()> {
+        let _failed = result?;
         let output = String::from_utf8_lossy(stdout_buf);
-        assert!(GIT_REGEX_SHORT_INST.is_match(&output));
+        assert!(git_regex_short_inst()?.is_match(&output));
+        Ok(())
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    fn check_local_result(result: Result<bool>, stdout_buf: &[u8]) {
-        assert!(result.is_ok());
+    fn check_local_result(result: Result<bool>, stdout_buf: &[u8]) -> Result<()> {
+        let _failed = result?;
         let output = String::from_utf8_lossy(stdout_buf);
-        assert!(GIT_REGEX_SHORT_INST.is_match(&output));
+        assert!(git_regex_short_inst()?.is_match(&output));
+        Ok(())
     }
 
     #[test]
@@ -334,7 +364,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         assert!(!failed);
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(GIT_REGEX_INST.is_match(&output));
+        assert!(git_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -350,7 +380,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
             .emit_to(&mut stdout_buf)?;
         assert!(!failed);
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(GIT_REGEX_INST.is_match(&output));
+        assert!(git_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -555,7 +585,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
         let output = String::from_utf8_lossy(&stdout_buf);
         assert!(!failed);
         assert!(repo_exists().is_ok());
-        assert!(GIT_REGEX_IDEM_INST.is_match(&output));
+        assert!(git_regex_idem_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -572,7 +602,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH"
         let output = String::from_utf8_lossy(&stdout_buf);
         assert!(!failed);
         assert!(repo_exists().is_ok());
-        assert!(GIT_REGEX_IDEM_INST.is_match(&output));
+        assert!(git_regex_idem_inst()?.is_match(&output));
         Ok(())
     }
 

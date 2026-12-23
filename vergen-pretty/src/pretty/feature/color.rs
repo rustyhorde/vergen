@@ -30,7 +30,7 @@ impl Pretty {
         } else {
             &*BOLD_GREEN
         };
-        let value = indent_continuation(value, key.len() + 2, |line| {
+        let value = indent_continuation(value, key.len().saturating_add(2), |line| {
             value_so.apply_to(line).to_string()
         });
         let key = key_so.apply_to(key);

@@ -6,7 +6,7 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::gix_builder::Empty;
+use crate::gix::gix_builder::Empty;
 use anyhow::{Error, Result, anyhow};
 use bon::Builder;
 use gix::{
@@ -14,6 +14,7 @@ use gix::{
     commit::describe::SelectRef,
     dir::{entry::Status, walk::EmissionMode},
     discover,
+    interrupt::OwnedOrStaticAtomicBool,
 };
 use std::{
     env,
@@ -23,6 +24,8 @@ use time::{
     OffsetDateTime, UtcOffset,
     format_description::{self, well_known::Iso8601},
 };
+#[cfg(feature = "vcs_info")]
+use vergen_lib::vcs_info;
 use vergen_lib::{
     AddEntries, CargoRerunIfChanged, CargoRustcEnvMap, CargoWarning, DefaultConfig, Describe,
     Dirty, Sha, VergenKey, add_default_map_entry, add_map_entry, add_unavailable_map_entry,
@@ -35,7 +38,7 @@ use vergen_lib::{
 #[cfg(feature = "allow_remote")]
 use {
     gix::{clone::PrepareFetch, create, open, progress},
-    std::{env::temp_dir, sync::atomic::AtomicBool},
+    std::{env::temp_dir, fs::remove_dir_all, sync::atomic::AtomicBool},
 };
 
 /// The `VERGEN_GIT_*` configuration features
@@ -86,7 +89,10 @@ use {
 /// ```
 ///
 #[derive(Builder, Clone, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Gix {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -317,7 +323,10 @@ impl Gix {
     }
 
     #[cfg(all(not(test), feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn try_local(&self) -> bool {
         true
     }
@@ -338,7 +347,10 @@ impl Gix {
     }
 
     #[cfg(not(feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn get_repository(
         &self,
         repo_dir: &PathBuf,
@@ -392,7 +404,10 @@ impl Gix {
     }
 
     #[cfg(not(feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn cleanup(&self) {}
 
     #[cfg(feature = "allow_remote")]
@@ -402,15 +417,18 @@ impl Gix {
             // If we used a remote URL, we should clean up the repo we cloned
             if let Some(path) = &self.remote_repo_path {
                 if path.exists() {
-                    let _ = std::fs::remove_dir_all(path).ok();
+                    let _ = remove_dir_all(path).ok();
                 }
             } else if temp_dir.exists() {
-                let _ = std::fs::remove_dir_all(temp_dir).ok();
+                let _ = remove_dir_all(temp_dir).ok();
             }
         }
     }
 
-    #[allow(clippy::too_many_lines, clippy::default_trait_access)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one short block per instruction reads better than many helpers"
+    )]
     fn inner_add_git_map_entries(
         &self,
         idempotent: bool,
@@ -571,7 +589,7 @@ impl Gix {
                         .emit_empty_directories(false)
                         .emit_untracked(EmissionMode::Matching);
                     use_dirty |= repo
-                        .dirwalk_iter(index, patterns, Default::default(), options)?
+                        .dirwalk_iter(index, patterns, OwnedOrStaticAtomicBool::default(), options)?
                         .any(|i| matches!(i, Ok(i) if i.entry.status == Status::Untracked));
                 }
 
@@ -785,14 +803,17 @@ impl Gix {
     #[cfg(feature = "vcs_info")]
     fn vcs_fallback(&self) -> Option<(String, bool)> {
         if self.vcs_info_fallback {
-            vergen_lib::vcs_info()
+            vcs_info()
         } else {
             None
         }
     }
 
     #[cfg(not(feature = "vcs_info"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn vcs_fallback(&self) -> Option<(String, bool)> {
         None
     }
@@ -814,7 +835,10 @@ impl AddEntries for Gix {
         )
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one short block per instruction reads better than many helpers"
+    )]
     fn add_default_entries(
         &self,
         config: &DefaultConfig,
@@ -939,12 +963,13 @@ impl AddEntries for Gix {
 
 #[cfg(test)]
 mod test {
-    use super::Gix;
-    use anyhow::Result;
+    use crate::gix::Gix;
+    use anyhow::{Context, Result};
     use serial_test::serial;
     #[cfg(unix)]
     use std::io::stdout;
     use std::{env::temp_dir, io::Write};
+    use temp_env::with_var;
     #[cfg(unix)]
     use test_util::TEST_MTIME;
     use test_util::TestRepos;
@@ -953,7 +978,11 @@ mod test {
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn gix_clone_works() -> Result<()> {
         let gix = Gix::all_git();
         let another = gix.clone();
@@ -1206,7 +1235,7 @@ mod test {
 
     #[test]
     #[serial]
-    fn source_date_epoch_does_not_affect_git() {
+    fn source_date_epoch_does_not_affect_git() -> Result<()> {
         // SOURCE_DATE_EPOCH must not influence the git commit date/timestamp;
         // those derive from the commit and are already reproducible (#452). The
         // git output must therefore be identical whether or not it is set.
@@ -1221,9 +1250,10 @@ mod test {
                 .emit_to(&mut stdout_buf)?;
             Ok(String::from_utf8_lossy(&stdout_buf).into_owned())
         }
-        let without = temp_env::with_var("SOURCE_DATE_EPOCH", None::<&str>, emit);
-        let with = temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), emit);
-        assert_eq!(without.unwrap(), with.unwrap());
+        let without = with_var("SOURCE_DATE_EPOCH", None::<&str>, emit);
+        let with = with_var("SOURCE_DATE_EPOCH", Some("1671809360"), emit);
+        assert_eq!(without?, with?);
+        Ok(())
     }
 
     #[test]
@@ -1237,7 +1267,7 @@ mod test {
         // emission succeeds even with fail_on_error.
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<()> {
                 let gix = Gix::builder().commit_date(true).build();
                 Emitter::new()
@@ -1259,7 +1289,7 @@ mod test {
 
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Gix::builder().commit_date(true).build();
@@ -1284,7 +1314,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Gix::builder().commit_date(true).build();
@@ -1308,7 +1338,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Gix::builder().commit_date(true).build();
@@ -1419,9 +1449,14 @@ mod test {
     #[serial]
     #[cfg(feature = "vcs_info")]
     fn vcs_info_fallback_populates_sha_and_dirty() -> Result<()> {
-        let tmp = temp_dir().join(format!("vergen_gix_vcs_info_{}", std::process::id()));
-        std::fs::create_dir_all(&tmp)?;
-        let mut file = std::fs::File::create(tmp.join(".cargo_vcs_info.json"))?;
+        use std::{
+            fs::{File, create_dir_all, remove_dir_all},
+            process::id,
+        };
+
+        let tmp = temp_dir().join(format!("vergen_gix_vcs_info_{}", id()));
+        create_dir_all(&tmp)?;
+        let mut file = File::create(tmp.join(".cargo_vcs_info.json"))?;
         write!(
             file,
             r#"{{"git":{{"sha1":"deadbeef","dirty":true}},"path_in_vcs":""}}"#
@@ -1437,7 +1472,7 @@ mod test {
             .build();
 
         let mut stdout_buf = vec![];
-        temp_env::with_var(
+        with_var(
             "CARGO_MANIFEST_DIR",
             Some(tmp.as_os_str()),
             || -> Result<()> {
@@ -1448,7 +1483,7 @@ mod test {
         )?;
 
         let output = String::from_utf8_lossy(&stdout_buf);
-        let _ = std::fs::remove_dir_all(&tmp).ok();
+        let _ = remove_dir_all(&tmp).ok();
         assert!(
             output.contains("cargo:rustc-env=VERGEN_GIT_SHA=deadbeef"),
             "{output}"
@@ -1472,7 +1507,7 @@ mod test {
         let line = output
             .lines()
             .find(|l| l.starts_with("cargo:rustc-env=VERGEN_GIT_COMMIT_TIMESTAMP_UNIX="))
-            .expect("unix commit timestamp emitted");
+            .context("unix commit timestamp not emitted")?;
         let value = line.trim_start_matches("cargo:rustc-env=VERGEN_GIT_COMMIT_TIMESTAMP_UNIX=");
         assert!(value.parse::<i64>().is_ok(), "value: {value}");
         Ok(())
@@ -1494,7 +1529,7 @@ mod test {
     #[test]
     #[serial]
     fn commit_timestamp_unix_override_works() {
-        temp_env::with_var("VERGEN_GIT_COMMIT_TIMESTAMP_UNIX", Some("12345"), || {
+        with_var("VERGEN_GIT_COMMIT_TIMESTAMP_UNIX", Some("12345"), || {
             let result = || -> Result<()> {
                 let gix = Gix::builder().commit_timestamp_unix(true).build();
                 let mut stdout_buf = vec![];

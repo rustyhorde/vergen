@@ -1,3 +1,11 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
 use anyhow::Result;
 use git::{
     Id, ObjectId,
@@ -381,14 +389,15 @@ impl Drop for TestRepos {
 
 #[cfg(test)]
 mod test {
-    use super::{RUNNER_TEMP_ENV, TestRepos};
+    use crate::repo::{RUNNER_TEMP_ENV, TestRepos};
     use anyhow::Result;
     use serial_test::serial;
+    use temp_env::with_var;
 
     #[test]
     #[serial]
     fn temp_dir_works() -> Result<()> {
-        temp_env::with_var(RUNNER_TEMP_ENV, None::<String>, || {
+        with_var(RUNNER_TEMP_ENV, None::<String>, || {
             let repo = || -> Result<TestRepos> {
                 let repo = TestRepos::new(false, false, false)?;
                 Ok(repo)

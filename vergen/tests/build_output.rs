@@ -1,3 +1,33 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
+//! Check the `VERGEN_BUILD_*` instructions as cargo sees them
+
+#![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
+
 #[cfg(feature = "build")]
 mod test_build {
     use std::sync::LazyLock;
@@ -5,6 +35,7 @@ mod test_build {
     use anyhow::Result;
     use regex::Regex;
     use serial_test::serial;
+    use temp_env::{with_var, with_var_unset};
     use vergen::{Build, Emitter};
     use vergen_lib::CustomInsGen;
 
@@ -20,27 +51,27 @@ mod test_build {
     static CUSTOM_RE_STR: LazyLock<&'static str> = LazyLock::new(|| r"cargo:rustc-env=test=value");
     static CUSTOM_IDEM_RE_STR: LazyLock<&'static str> =
         LazyLock::new(|| r"cargo:rustc-env=test=VERGEN_IDEMPOTENT_OUTPUT");
-    static BUILD_REGEX_INST: LazyLock<Regex> = LazyLock::new(|| {
+    fn build_regex_inst() -> Result<Regex> {
         let re_str = [*DATE_RE_STR, *TIMESTAMP_RE_STR].join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static BUILD_CUSTOM_REGEX_INST: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn build_custom_regex_inst() -> Result<Regex> {
         let re_str = [*DATE_RE_STR, *TIMESTAMP_RE_STR, *CUSTOM_RE_STR].join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static BUILD_CUSTOM_IDEM_INST: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn build_custom_idem_inst() -> Result<Regex> {
         let re_str = [
             *DATE_IDEM_RE_STR,
             *TIMESTAMP_IDEM_RE_STR,
             *CUSTOM_IDEM_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
-    static BUILD_CUSTOM_FAIL_IDEM_INST: LazyLock<Regex> = LazyLock::new(|| {
+        Ok(Regex::new(&re_str)?)
+    }
+    fn build_custom_fail_idem_inst() -> Result<Regex> {
         let re_str = [*DATE_RE_STR, *TIMESTAMP_RE_STR, *CUSTOM_IDEM_RE_STR].join("\n");
-        Regex::new(&re_str).unwrap()
-    });
+        Ok(Regex::new(&re_str)?)
+    }
 
     const IDEM_OUTPUT: &str = r"cargo:rustc-env=VERGEN_BUILD_DATE=VERGEN_IDEMPOTENT_OUTPUT
 cargo:rustc-env=VERGEN_BUILD_TIMESTAMP=VERGEN_IDEMPOTENT_OUTPUT
@@ -87,7 +118,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
             .add_instructions(&build)?
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(BUILD_REGEX_INST.is_match(&output));
+        assert!(build_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -102,7 +133,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
             .add_custom_instructions(&cust_gen)?
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(BUILD_CUSTOM_REGEX_INST.is_match(&output));
+        assert!(build_custom_regex_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -118,7 +149,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
             .add_custom_instructions(&cust_gen)?
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(BUILD_CUSTOM_IDEM_INST.is_match(&output));
+        assert!(build_custom_idem_inst()?.is_match(&output));
         Ok(())
     }
 
@@ -148,14 +179,14 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
             .add_custom_instructions(&cust_gen)?
             .emit_to(&mut stdout_buf)?;
         let output = String::from_utf8_lossy(&stdout_buf);
-        assert!(BUILD_CUSTOM_FAIL_IDEM_INST.is_match(&output));
+        assert!(build_custom_fail_idem_inst()?.is_match(&output));
         Ok(())
     }
 
     #[test]
     #[serial]
     fn build_all_output_local() -> Result<()> {
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
+        with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::builder()
@@ -169,7 +200,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
                     .emit_to(&mut stdout_buf);
                 assert!(result.is_ok());
                 let output = String::from_utf8_lossy(&stdout_buf);
-                assert!(BUILD_REGEX_INST.is_match(&output));
+                assert!(build_regex_inst()?.is_match(&output));
                 Ok(())
             }();
             assert!(result.is_ok());
@@ -180,7 +211,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
     #[test]
     #[serial]
     fn build_all_idempotent_output() -> Result<()> {
-        temp_env::with_var_unset("SOURCE_DATE_EPOCH", || {
+        with_var_unset("SOURCE_DATE_EPOCH", || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -200,7 +231,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
     #[test]
     #[serial]
     fn build_all_idempotent_custom_buildrs_output() -> Result<()> {
-        temp_env::with_var_unset("SOURCE_DATE_EPOCH", || {
+        with_var_unset("SOURCE_DATE_EPOCH", || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -221,7 +252,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
     #[test]
     #[serial]
     fn build_all_idempotent_output_quiet() -> Result<()> {
-        temp_env::with_var_unset("SOURCE_DATE_EPOCH", || {
+        with_var_unset("SOURCE_DATE_EPOCH", || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -242,7 +273,7 @@ cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
     #[test]
     #[serial]
     fn build_all_sde_output() -> Result<()> {
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
+        with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();

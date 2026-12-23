@@ -6,7 +6,7 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::build_builder::Empty;
+use crate::feature::build::build_builder::Empty;
 use anyhow::{Context, Error, Result};
 use bon::Builder;
 use std::{
@@ -146,7 +146,11 @@ use vergen_lib::{
 /// ```
 ///
 #[derive(Clone, Copy, Debug, Builder, PartialEq)]
-#[allow(clippy::struct_excessive_bools, clippy::struct_field_names)]
+#[allow(
+    clippy::struct_excessive_bools,
+    clippy::struct_field_names,
+    reason = "each flag switches one option on or off, and is named after its instruction"
+)]
 pub struct Build {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -369,16 +373,21 @@ impl AddEntries for Build {
 
 #[cfg(test)]
 mod test {
-    use super::Build;
     use crate::Emitter;
+    use crate::feature::build::Build;
     use anyhow::Result;
     use serial_test::serial;
     use std::io::Write;
+    use temp_env::with_var;
     use vergen_lib::{CustomInsGen, count_idempotent};
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn build_clone() {
         let build = Build::all_build();
         let another = build.clone();
@@ -512,7 +521,7 @@ mod test {
     #[test]
     #[serial]
     fn source_date_epoch_works() {
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
+        with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -540,7 +549,7 @@ mod test {
     #[test]
     #[serial]
     fn build_timestamp_unix_works() {
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
+        with_var("SOURCE_DATE_EPOCH", Some("1671809360"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::builder().build_timestamp_unix(true).build();
@@ -574,7 +583,7 @@ mod test {
     #[test]
     #[serial]
     fn build_timestamp_unix_override_works() {
-        temp_env::with_var("VERGEN_BUILD_TIMESTAMP_UNIX", Some("12345"), || {
+        with_var("VERGEN_BUILD_TIMESTAMP_UNIX", Some("12345"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::builder().build_timestamp_unix(true).build();
@@ -601,7 +610,7 @@ mod test {
 
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -624,7 +633,7 @@ mod test {
 
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -646,7 +655,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -669,7 +678,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -685,7 +694,7 @@ mod test {
     #[test]
     #[serial]
     fn build_date_override_works() {
-        temp_env::with_var("VERGEN_BUILD_DATE", Some("this is a bad date"), || {
+        with_var("VERGEN_BUILD_DATE", Some("this is a bad date"), || {
             let result = || -> Result<()> {
                 let mut stdout_buf = vec![];
                 let build = Build::all_build();
@@ -706,7 +715,7 @@ mod test {
     #[test]
     #[serial]
     fn build_timestamp_override_works() {
-        temp_env::with_var(
+        with_var(
             "VERGEN_BUILD_TIMESTAMP",
             Some("this is a bad timestamp"),
             || {

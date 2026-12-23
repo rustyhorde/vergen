@@ -300,7 +300,6 @@ let build = Build::builder().build_timestamp(true).build();"
         unqualified_local_imports,
     )
 )]
-#![cfg_attr(nightly, allow(single_use_lifetimes))]
 #![cfg_attr(
     nightly,
     deny(
@@ -474,7 +473,11 @@ let build = Build::builder().build_timestamp(true).build();"
 // If nightly and unstable, allow `incomplete_features` and `unstable_features`
 #![cfg_attr(
     all(feature = "unstable", nightly),
-    allow(incomplete_features, unstable_features)
+    allow(
+        incomplete_features,
+        unstable_features,
+        reason = "the `unstable` feature exists to turn these on"
+    )
 )]
 // If nightly and not unstable, deny `incomplete_features` and `unstable_features`
 #![cfg_attr(
@@ -494,6 +497,24 @@ let build = Build::builder().build_timestamp(true).build();"
 )]
 // clippy lints
 #![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
 // rustdoc lints
 #![cfg_attr(
     nightly,
@@ -527,13 +548,13 @@ use {anyhow as _, bon as _};
 use {regex as _, serial_test as _, temp_env as _, test_util as _};
 
 #[cfg(feature = "build")]
-pub use self::feature::build::{Build, BuildBuilder};
+pub use crate::feature::build::{Build, BuildBuilder};
 #[cfg(feature = "cargo")]
-pub use self::feature::cargo::{Cargo, CargoBuilder};
+pub use crate::feature::cargo::{Cargo, CargoBuilder};
 #[cfg(feature = "rustc")]
-pub use self::feature::rustc::{Rustc, RustcBuilder};
+pub use crate::feature::rustc::{Rustc, RustcBuilder};
 #[cfg(feature = "si")]
-pub use self::feature::si::{Sysinfo, SysinfoBuilder};
+pub use crate::feature::si::{Sysinfo, SysinfoBuilder};
 #[cfg(feature = "cargo_metadata")]
 pub use cargo_metadata::DependencyKind;
 #[cfg(feature = "si")]

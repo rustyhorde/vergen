@@ -20,7 +20,6 @@
         unqualified_local_imports,
     )
 )]
-#![cfg_attr(nightly, allow(single_use_lifetimes, unexpected_cfgs))]
 #![cfg_attr(
     nightly,
     deny(
@@ -158,6 +157,7 @@
         unreachable_patterns,
         unreachable_pub,
         unsafe_attr_outside_unsafe,
+        unsafe_code,
         unsafe_op_in_unsafe_fn,
         unstable_name_collisions,
         unstable_syntax_pre_expansion,
@@ -193,15 +193,17 @@
 // If nightly and unstable, allow `incomplete_features` and `unstable_features`
 #![cfg_attr(
     all(feature = "unstable", nightly),
-    allow(incomplete_features, unstable_features)
+    allow(
+        incomplete_features,
+        unstable_features,
+        reason = "the `unstable` feature exists to turn these on"
+    )
 )]
 // If nightly and not unstable, deny `incomplete_features` and `unstable_features`
 #![cfg_attr(
     all(not(feature = "unstable"), nightly),
     deny(incomplete_features, unstable_features)
 )]
-#![cfg_attr(all(not(feature = "emit_and_set"), nightly), deny(unsafe_code))]
-#![cfg_attr(all(feature = "emit_and_set", nightly), allow(unsafe_code))]
 // The unstable lints
 #![cfg_attr(
     all(feature = "unstable", nightly),
@@ -215,7 +217,24 @@
 )]
 // clippy lints
 #![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
-#![cfg_attr(nightly, allow(clippy::ref_option_ref))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
 // rustdoc lints
 #![cfg_attr(
     nightly,
@@ -245,23 +264,23 @@ mod entries;
 mod keys;
 mod utils;
 
-pub use self::config::Describe;
-pub use self::config::Dirty;
-pub use self::config::Sha;
-pub use self::emitter::Emitter;
-pub use self::entries::Add as AddEntries;
-pub use self::entries::AddCustom as AddCustomEntries;
-pub use self::entries::CargoRerunIfChanged;
-pub use self::entries::CargoRustcEnvMap;
-pub use self::entries::CargoWarning;
-pub use self::entries::DefaultConfig;
+pub use crate::config::Describe;
+pub use crate::config::Dirty;
+pub use crate::config::Sha;
+pub use crate::emitter::Emitter;
+pub use crate::entries::Add as AddEntries;
+pub use crate::entries::AddCustom as AddCustomEntries;
+pub use crate::entries::CargoRerunIfChanged;
+pub use crate::entries::CargoRustcEnvMap;
+pub use crate::entries::CargoWarning;
+pub use crate::entries::DefaultConfig;
 #[doc(hidden)]
-pub use self::entries::test_gen::CustomInsGen;
-pub use self::keys::vergen_key::VergenKey;
-pub use self::utils::add_default_map_entry;
-pub use self::utils::add_map_entry;
-pub use self::utils::add_unavailable_map_entry;
-pub use self::utils::count_idempotent;
-pub use self::utils::count_unavailable;
+pub use crate::entries::test_gen::CustomInsGen;
+pub use crate::keys::vergen_key::VergenKey;
+pub use crate::utils::add_default_map_entry;
+pub use crate::utils::add_map_entry;
+pub use crate::utils::add_unavailable_map_entry;
+pub use crate::utils::count_idempotent;
+pub use crate::utils::count_unavailable;
 #[cfg(feature = "vcs_info")]
-pub use self::utils::vcs_info;
+pub use crate::utils::vcs_info;

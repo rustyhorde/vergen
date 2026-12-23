@@ -76,7 +76,10 @@ with the associated [`Config`] as a convenience wrapper around [`Pretty`].
 # use anyhow::Result;
 # use vergen_pretty::{Config, header, vergen_pretty_env};"
 )]
-#![cfg_attr(feature = "color", doc = r"# use vergen_pretty::Style;")]
+#![cfg_attr(
+    all(feature = "color", feature = "header"),
+    doc = r"# use vergen_pretty::Style;"
+)]
 #![cfg_attr(
     feature = "header",
     doc = r"
@@ -126,7 +129,6 @@ assert_ne!(buf.len(), 0);
         unqualified_local_imports,
     )
 )]
-#![cfg_attr(nightly, allow(single_use_lifetimes, unexpected_cfgs))]
 #![cfg_attr(
     nightly,
     deny(
@@ -300,7 +302,11 @@ assert_ne!(buf.len(), 0);
 // If nightly and unstable, allow `incomplete_features` and `unstable_features`
 #![cfg_attr(
     all(feature = "unstable", nightly),
-    allow(incomplete_features, unstable_features)
+    allow(
+        incomplete_features,
+        unstable_features,
+        reason = "the `unstable` feature exists to turn these on"
+    )
 )]
 // If nightly and not unstable, deny `incomplete_features` and `unstable_features`
 #![cfg_attr(
@@ -320,7 +326,24 @@ assert_ne!(buf.len(), 0);
 )]
 // clippy lints
 #![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
-#![cfg_attr(nightly, allow(clippy::doc_markdown))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
 // rustdoc lints
 #![cfg_attr(
     nightly,
@@ -342,19 +365,19 @@ mod pretty;
 mod utils;
 
 #[cfg(feature = "header")]
-pub use self::header::Config;
+pub use crate::header::Config;
 #[cfg(feature = "header")]
-pub use self::header::Env;
+pub use crate::header::Env;
 #[cfg(feature = "header")]
-pub use self::header::header;
-pub use self::pretty::Pretty;
+pub use crate::header::header;
+pub use crate::pretty::Pretty;
 #[cfg(any(feature = "serde", feature = "rkyv"))]
-pub use self::pretty::feature::PrettyExt;
+pub use crate::pretty::feature::PrettyExt;
 #[cfg(all(feature = "rkyv", feature = "color"))]
-pub use self::pretty::feature::rkyv_support::StyleWith;
-pub use self::pretty::prefix::Prefix;
-pub use self::pretty::suffix::Suffix;
-pub use self::utils::unescape_newlines;
+pub use crate::pretty::feature::rkyv_support::StyleWith;
+pub use crate::pretty::prefix::Prefix;
+pub use crate::pretty::suffix::Suffix;
+pub use crate::utils::unescape_newlines;
 #[cfg(feature = "color")]
 #[doc(inline)]
 pub use console::Style;

@@ -7,7 +7,7 @@
 // modified, or distributed except according to those terms.
 
 #[cfg(feature = "color")]
-use super::color::{BOLD_BLUE, BOLD_GREEN};
+use crate::pretty::feature::color::{BOLD_BLUE, BOLD_GREEN};
 use crate::{Prefix, Suffix, pretty::Pretty, utils::indent_continuation};
 use tracing::{Level, event};
 
@@ -37,7 +37,7 @@ impl Pretty {
 
     #[cfg(feature = "color")]
     fn inner_trace(&self, key: &str, value: &str) {
-        let indent = key.len() + 2;
+        let indent = key.len().saturating_add(2);
         let key = if let Some(style) = &self.key_style {
             style
         } else {
@@ -61,7 +61,7 @@ impl Pretty {
 
     #[cfg(not(feature = "color"))]
     fn inner_trace(&self, key: &str, value: &str) {
-        let value = indent_continuation(value, key.len() + 2, str::to_string);
+        let value = indent_continuation(value, key.len().saturating_add(2), str::to_string);
         match self.level {
             Level::DEBUG => event!(Level::DEBUG, "{key}: {value}"),
             Level::ERROR => event!(Level::ERROR, "{key}: {value}"),
@@ -153,37 +153,41 @@ impl Suffix {
 #[cfg(test)]
 mod test {
     use crate::{Prefix, Pretty, Suffix, utils::test_utils::TEST_PREFIX_SUFFIX, vergen_pretty_env};
+    use anyhow::{Result, bail};
     #[cfg(feature = "color")]
     use console::Style;
-    use std::sync::Once;
+    use std::sync::LazyLock;
     use tracing::{Level, metadata::LevelFilter};
     use tracing_subscriber::{
-        fmt, prelude::__tracing_subscriber_SubscriberExt, registry, util::SubscriberInitExt,
+        fmt,
+        prelude::__tracing_subscriber_SubscriberExt,
+        registry,
+        util::{SubscriberInitExt, TryInitError},
     };
 
-    static INIT_TRACING: Once = Once::new();
+    static INIT_TRACING: LazyLock<Result<(), TryInitError>> = LazyLock::new(|| {
+        let format = fmt::layer().compact().with_level(true).with_ansi(true);
+        let filter_layer = LevelFilter::from(Level::TRACE);
+        registry().with(format).with(filter_layer).try_init()
+    });
 
-    fn initialize_tracing() {
-        INIT_TRACING.call_once(|| {
-            let format = fmt::layer().compact().with_level(true).with_ansi(true);
-            let filter_layer = LevelFilter::from(Level::TRACE);
-            registry()
-                .with(format)
-                .with(filter_layer)
-                .try_init()
-                .expect("unable to initialize tracing");
-        });
+    fn initialize_tracing() -> Result<()> {
+        match &*INIT_TRACING {
+            Ok(()) => Ok(()),
+            Err(e) => bail!("unable to initialize tracing: {e}"),
+        }
     }
 
     #[test]
-    fn default_trace_works() {
-        initialize_tracing();
+    fn default_trace_works() -> Result<()> {
+        initialize_tracing()?;
         Pretty::builder().env(vergen_pretty_env!()).build().trace();
+        Ok(())
     }
 
     #[test]
-    fn trace_debug_works() {
-        initialize_tracing();
+    fn trace_debug_works() -> Result<()> {
+        initialize_tracing()?;
         let level = Level::DEBUG;
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -200,11 +204,12 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn default_trace_trace_works() {
-        initialize_tracing();
+    fn default_trace_trace_works() -> Result<()> {
+        initialize_tracing()?;
         let level = Level::TRACE;
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -221,11 +226,12 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn default_trace_error_works() {
-        initialize_tracing();
+    fn default_trace_error_works() -> Result<()> {
+        initialize_tracing()?;
         let level = Level::ERROR;
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -242,11 +248,12 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn default_trace_warn_works() {
-        initialize_tracing();
+    fn default_trace_warn_works() -> Result<()> {
+        initialize_tracing()?;
         let level = Level::WARN;
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -263,35 +270,38 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
     #[cfg(feature = "color")]
-    fn trace_key_style_works() {
-        initialize_tracing();
+    fn trace_key_style_works() -> Result<()> {
+        initialize_tracing()?;
         let red_bold = Style::new().bold().red();
         Pretty::builder()
             .env(vergen_pretty_env!())
             .key_style(red_bold)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
     #[cfg(feature = "color")]
-    fn trace_value_style_works() {
-        initialize_tracing();
+    fn trace_value_style_works() -> Result<()> {
+        initialize_tracing()?;
         let red_bold = Style::new().bold().red();
         Pretty::builder()
             .env(vergen_pretty_env!())
             .value_style(red_bold)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn trace_prefix_works() {
-        initialize_tracing();
+    fn trace_prefix_works() -> Result<()> {
+        initialize_tracing()?;
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
             .build();
@@ -300,12 +310,13 @@ mod test {
             .prefix(prefix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[cfg(feature = "color")]
     #[test]
-    fn trace_prefix_with_style_works() {
-        initialize_tracing();
+    fn trace_prefix_with_style_works() -> Result<()> {
+        initialize_tracing()?;
         let red_bold = Style::new().bold().red();
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -316,11 +327,12 @@ mod test {
             .prefix(prefix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn trace_suffix_works() {
-        initialize_tracing();
+    fn trace_suffix_works() -> Result<()> {
+        initialize_tracing()?;
         let suffix = Suffix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
             .build();
@@ -329,12 +341,13 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[cfg(feature = "color")]
     #[test]
-    fn trace_suffix_with_style_works() {
-        initialize_tracing();
+    fn trace_suffix_with_style_works() -> Result<()> {
+        initialize_tracing()?;
         let red_bold = Style::new().bold().red();
         let suffix = Suffix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())
@@ -345,15 +358,17 @@ mod test {
             .suffix(suffix)
             .build()
             .trace();
+        Ok(())
     }
 
     #[test]
-    fn trace_with_filter_works() {
-        initialize_tracing();
+    fn trace_with_filter_works() -> Result<()> {
+        initialize_tracing()?;
         Pretty::builder()
             .env(vergen_pretty_env!())
             .filter(vec!["VERGEN_GIT_BRANCH", "VERGEN_SYSINFO_USER"])
             .build()
             .trace();
+        Ok(())
     }
 }
