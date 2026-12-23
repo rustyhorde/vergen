@@ -1,8 +1,20 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
 use crate::{
     CargoRustcEnvMap, CargoWarning, VergenKey,
     constants::{VERGEN_IDEMPOTENT_DEFAULT, VERGEN_UNAVAILABLE_DEFAULT},
 };
+#[cfg(feature = "vcs_info")]
+use serde_json::{Value, from_str};
 use std::env;
+#[cfg(feature = "vcs_info")]
+use std::{fs::read_to_string, path::Path};
 
 /// Add a [`VergenKey`] entry as a default string into the [`CargoRustcEnvMap`].
 /// The value is either from an environment variable override or [`crate::constants::VERGEN_IDEMPOTENT_DEFAULT`]
@@ -170,21 +182,18 @@ pub fn count_unavailable(map: &CargoRustcEnvMap) -> usize {
 #[must_use]
 pub fn vcs_info() -> Option<(String, bool)> {
     let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")?;
-    let path = std::path::Path::new(&manifest_dir).join(".cargo_vcs_info.json");
-    let contents = std::fs::read_to_string(path).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&contents).ok()?;
+    let path = Path::new(&manifest_dir).join(".cargo_vcs_info.json");
+    let contents = read_to_string(path).ok()?;
+    let json: Value = from_str(&contents).ok()?;
     let git = json.get("git")?;
     let sha = git.get("sha1")?.as_str()?.to_string();
-    let dirty = git
-        .get("dirty")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false);
+    let dirty = git.get("dirty").and_then(Value::as_bool).unwrap_or(false);
     Some((sha, dirty))
 }
 
 #[cfg(all(test, feature = "build"))]
 mod test {
-    use super::{add_unavailable_map_entry, count_unavailable};
+    use crate::utils::{add_unavailable_map_entry, count_unavailable};
     use crate::{CargoRustcEnvMap, CargoWarning, VergenKey};
     use serial_test::serial;
     use std::collections::BTreeMap;

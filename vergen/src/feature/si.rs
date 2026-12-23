@@ -6,7 +6,7 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::sysinfo_builder::Empty;
+use crate::feature::si::sysinfo_builder::Empty;
 use anyhow::{Result, anyhow};
 use bon::Builder;
 use std::env;
@@ -154,7 +154,10 @@ use vergen_lib::{
 /// ```
 ///
 #[derive(Builder, Clone, Copy, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Sysinfo {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -356,7 +359,10 @@ impl Sysinfo {
     }
 
     #[cfg(not(test))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn get_pid(&self) -> Result<Pid> {
         get_current_pid().map_err(|e| anyhow!(e.to_string()))
     }
@@ -393,11 +399,11 @@ impl Sysinfo {
     }
 
     fn suffix(mut curr_memory: u64) -> String {
-        let mut count = 0;
+        let mut count = 0_u8;
 
         while curr_memory >= 1024 {
             curr_memory /= 1024;
-            count += 1;
+            count = u8::saturating_add(count, 1);
         }
         format!(
             "{curr_memory} {}",
@@ -584,8 +590,8 @@ impl AddEntries for Sysinfo {
 
 #[cfg(test)]
 mod test {
-    use super::Sysinfo;
     use crate::Emitter;
+    use crate::feature::si::Sysinfo;
     use anyhow::Result;
     use serial_test::serial;
     use std::{collections::BTreeMap, io::Write};
@@ -598,7 +604,11 @@ mod test {
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn si_clone_works() -> Result<()> {
         let si = Sysinfo::all_sysinfo();
         let another = si.clone();

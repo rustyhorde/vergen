@@ -1,3 +1,11 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
 use crate::VergenKey;
 
 use anyhow::{Error, Result};
@@ -181,7 +189,7 @@ pub trait AddCustom<K: Into<String> + Ord, V: Into<String>> {
 
 #[doc(hidden)]
 pub(crate) mod test_gen {
-    use crate::{AddCustomEntries, CargoRerunIfChanged, CargoWarning};
+    use crate::{AddCustomEntries, CargoRerunIfChanged, CargoWarning, DefaultConfig};
     use anyhow::{Result, anyhow};
     use bon::Builder;
     use std::collections::BTreeMap;
@@ -215,7 +223,7 @@ pub(crate) mod test_gen {
 
         fn add_default_entries(
             &self,
-            config: &crate::DefaultConfig,
+            config: &DefaultConfig,
             cargo_rustc_env_map: &mut BTreeMap<&str, &str>,
             _cargo_rerun_if_changed: &mut CargoRerunIfChanged,
             _cargo_warning: &mut CargoWarning,
@@ -233,7 +241,7 @@ pub(crate) mod test_gen {
 
 #[cfg(test)]
 mod test {
-    use super::DefaultConfig;
+    use crate::entries::DefaultConfig;
     use anyhow::{Result, anyhow};
     use std::io::Write;
 

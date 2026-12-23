@@ -7,6 +7,7 @@
 // modified, or distributed except according to those terms.
 
 use convert_case::{Case, Casing};
+use std::iter::once;
 
 /// The `vergen` key whose value is emitted with escaped newlines.
 const GIT_COMMIT_MESSAGE: &str = "VERGEN_GIT_COMMIT_MESSAGE";
@@ -66,7 +67,10 @@ where
     output
 }
 
-#[allow(clippy::ref_option_ref)]
+#[allow(
+    clippy::ref_option_ref,
+    reason = "this is what iterating over the `env` map yields"
+)]
 pub(crate) fn has_value(
     tuple: (&&'static str, &Option<&'static str>),
 ) -> Option<(&'static str, &'static str)> {
@@ -78,8 +82,7 @@ pub(crate) fn has_value(
     }
 }
 
-#[allow(clippy::unnecessary_wraps)]
-pub(crate) fn split_key(tuple: (&str, &str)) -> Option<(Vec<String>, String)> {
+pub(crate) fn split_key(tuple: (&str, &str)) -> (Vec<String>, String) {
     let (key, value) = tuple;
     let value = if key == GIT_COMMIT_MESSAGE {
         unescape_newlines(value)
@@ -89,24 +92,28 @@ pub(crate) fn split_key(tuple: (&str, &str)) -> Option<(Vec<String>, String)> {
     let key = key.to_ascii_lowercase();
     if key.starts_with("vergen") {
         let kv_vec: Vec<String> = key.split('_').filter_map(not_vergen).collect();
-        Some((kv_vec, value))
+        (kv_vec, value)
     } else {
-        Some((vec![key], value))
+        (vec![key], value)
     }
 }
 
-#[allow(clippy::unnecessary_wraps)]
-pub(crate) fn split_kv(tuple: (Vec<String>, String)) -> Option<(String, String, String)> {
-    let (mut kv, v) = tuple;
-    if kv.len() >= 2 {
-        let category = kv.remove(0);
-        let label = kv
-            .into_iter()
-            .map(caps_proper)
-            .fold(String::new(), |a, b| a + " " + &b);
-        Some((category, label, v))
-    } else {
-        Some(("custom".to_string(), kv[0].clone(), v))
+pub(crate) fn split_kv(tuple: (Vec<String>, String)) -> (String, String, String) {
+    let (kv, v) = tuple;
+    let mut parts = kv.into_iter();
+    match (parts.next(), parts.next()) {
+        (Some(category), Some(first)) => {
+            let label = once(first)
+                .chain(parts)
+                .map(|part| caps_proper(&part))
+                .fold(String::new(), |a, b| a + " " + &b);
+            (category, label, v)
+        }
+        // `split_key` leaves nothing of a key that is only `vergen`
+        (label, _) => {
+            let label = label.unwrap_or_else(|| "vergen".to_string());
+            ("custom".to_string(), label, v)
+        }
     }
 }
 
@@ -118,8 +125,7 @@ pub(crate) fn not_vergen(part: &str) -> Option<String> {
     }
 }
 
-#[allow(clippy::needless_pass_by_value)]
-fn caps_proper(val: String) -> String {
+fn caps_proper(val: &str) -> String {
     if val == "cpu" || val == "os" || val == "llvm" || val == "sha" {
         val.to_ascii_uppercase()
     } else {
@@ -129,7 +135,7 @@ fn caps_proper(val: String) -> String {
 
 #[cfg(test)]
 pub(crate) mod test_utils {
-    use super::{has_value, indent_continuation, split_key, split_kv, unescape_newlines};
+    use crate::utils::{has_value, indent_continuation, split_key, split_kv, unescape_newlines};
     use std::collections::BTreeMap;
 
     pub(crate) const TEST_PREFIX_SUFFIX: &str = r"██████╗ ██████╗ ███████╗████████╗████████╗██╗   ██╗
@@ -153,18 +159,24 @@ pub(crate) mod test_utils {
 
     #[test]
     fn split_key_no_vergen_is_not_split() {
-        let (split_key, value) = split_key(("test_k", "test_v")).unwrap_or_default();
-        assert_eq!(1, split_key.len());
-        assert_eq!("test_k", split_key[0]);
+        let (split_key, value) = split_key(("test_k", "test_v"));
+        assert_eq!(vec!["test_k"], split_key);
         assert_eq!("test_v", value);
     }
 
     #[test]
     fn split_kv_too_short_is_custom() {
-        let (category, label, value) =
-            split_kv((vec!["test_k".to_string()], "test_v".to_string())).unwrap_or_default();
+        let (category, label, value) = split_kv((vec!["test_k".to_string()], "test_v".to_string()));
         assert_eq!("custom", category);
         assert_eq!("test_k", label);
+        assert_eq!("test_v", value);
+    }
+
+    #[test]
+    fn only_vergen_is_custom() {
+        let (category, label, value) = split_kv(split_key(("VERGEN", "test_v")));
+        assert_eq!("custom", category);
+        assert_eq!("vergen", label);
         assert_eq!("test_v", value);
     }
 
@@ -181,9 +193,9 @@ pub(crate) mod test_utils {
 
     #[test]
     fn split_key_unescapes_commit_message() {
-        let (_, value) = split_key(("VERGEN_GIT_COMMIT_MESSAGE", r"a\nb")).unwrap_or_default();
+        let (_, value) = split_key(("VERGEN_GIT_COMMIT_MESSAGE", r"a\nb"));
         assert_eq!("a\nb", value);
-        let (_, value) = split_key(("VERGEN_GIT_BRANCH", r"a\nb")).unwrap_or_default();
+        let (_, value) = split_key(("VERGEN_GIT_BRANCH", r"a\nb"));
         assert_eq!(r"a\nb", value);
     }
 

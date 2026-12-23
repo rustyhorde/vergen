@@ -6,7 +6,7 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::rustc_builder::Empty;
+use crate::feature::rustc::rustc_builder::Empty;
 use anyhow::{Error, Result};
 use bon::Builder;
 use rustc_version::{Channel, VersionMeta, version_meta};
@@ -86,7 +86,10 @@ use vergen_lib::{
 /// ```
 ///
 #[derive(Builder, Clone, Copy, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Rustc {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -173,10 +176,13 @@ impl Rustc {
         self.add_rustc_to_map(vm, cargo_rustc_env, cargo_warning)
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one short block per instruction reads better than many helpers"
+    )]
     fn add_rustc_to_map(
         self,
-        rustc_res: std::result::Result<VersionMeta, rustc_version::Error>,
+        rustc_res: Result<VersionMeta, rustc_version::Error>,
         cargo_rustc_env: &mut CargoRustcEnvMap,
         cargo_warning: &mut CargoWarning,
     ) -> Result<()> {
@@ -387,8 +393,8 @@ impl AddEntries for Rustc {
 
 #[cfg(test)]
 mod test {
-    use super::Rustc;
     use crate::Emitter;
+    use crate::feature::rustc::Rustc;
     use anyhow::Result;
     use serial_test::serial;
     use std::io::Write;
@@ -397,7 +403,11 @@ mod test {
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn rustc_clone_works() {
         let rustc = Rustc::all_rustc();
         let another = rustc.clone();

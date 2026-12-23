@@ -81,7 +81,11 @@ mod test {
     use std::io::Write;
 
     #[test]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn prefix_clone_works() {
         let prefix = Prefix::builder()
             .lines(TEST_PREFIX_SUFFIX.lines().map(str::to_string).collect())

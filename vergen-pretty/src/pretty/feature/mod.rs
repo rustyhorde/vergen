@@ -86,6 +86,7 @@ mod test_serde {
         Prefix, Pretty, PrettyExt, Suffix, utils::test_utils::TEST_PREFIX_SUFFIX, vergen_pretty_env,
     };
     use anyhow::Result;
+    use serde_json::to_string;
 
     const VARS: &str = r#"vars":"#;
     const PREFIX: &str = r#""prefix":{"lines":["#;
@@ -95,7 +96,7 @@ mod test_serde {
     fn pretty_serde_works() -> Result<()> {
         let pretty = Pretty::builder().env(vergen_pretty_env!()).build();
         let pretty_ext = PrettyExt::from(pretty);
-        let val = serde_json::to_string(&pretty_ext)?;
+        let val = to_string(&pretty_ext)?;
         assert!(val.contains(VARS));
         Ok(())
     }
@@ -114,7 +115,7 @@ mod test_serde {
             .suffix(suffix)
             .build();
         let pretty_ext = PrettyExt::from(pretty);
-        let val = serde_json::to_string(&pretty_ext)?;
+        let val = to_string(&pretty_ext)?;
         assert!(val.contains(VARS));
         assert!(val.contains(PREFIX));
         assert!(val.contains(SUFFIX));

@@ -37,6 +37,7 @@ impl Describe {
     }
 
     /// Only consider tags matching the given glob pattern, excluding the "refs/tags/" prefix.
+    #[allow(clippy::ref_option_ref, reason = "the return type is public API")]
     #[must_use]
     pub fn match_pattern(&self) -> &Option<&'static str> {
         &self.match_pattern

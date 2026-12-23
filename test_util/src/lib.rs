@@ -78,7 +78,6 @@ the [`TestRepos`] struct to creat temporary git repositories useful for `vergen-
         unqualified_local_imports,
     )
 )]
-#![cfg_attr(nightly, allow(single_use_lifetimes))]
 #![cfg_attr(
     nightly,
     deny(
@@ -252,7 +251,11 @@ the [`TestRepos`] struct to creat temporary git repositories useful for `vergen-
 // If nightly and unstable, allow `incomplete_features` and `unstable_features`
 #![cfg_attr(
     all(feature = "unstable", nightly),
-    allow(incomplete_features, unstable_features)
+    allow(
+        incomplete_features,
+        unstable_features,
+        reason = "the `unstable` feature exists to turn these on"
+    )
 )]
 // If nightly and not unstable, deny `incomplete_features` and `unstable_features`
 #![cfg_attr(
@@ -272,6 +275,24 @@ the [`TestRepos`] struct to creat temporary git repositories useful for `vergen-
 )]
 // clippy lints
 #![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
 // rustdoc lints
 #![cfg_attr(
     nightly,
@@ -295,8 +316,8 @@ mod repo;
 mod utils;
 
 #[cfg(feature = "repo")]
-pub use self::repo::TEST_MTIME;
+pub use crate::repo::TEST_MTIME;
 #[cfg(feature = "repo")]
-pub use self::repo::TestRepos;
-pub use self::utils::with_cargo_vars;
-pub use self::utils::with_cargo_vars_ext;
+pub use crate::repo::TestRepos;
+pub use crate::utils::with_cargo_vars;
+pub use crate::utils::with_cargo_vars_ext;

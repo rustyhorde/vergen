@@ -1,7 +1,38 @@
+// Copyright (c) 2022 vergen developers
+//
+// Licensed under the Apache License, Version 2.0
+// <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
+// license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your
+// option. All files in the project carrying such notice may not be copied,
+// modified, or distributed except according to those terms.
+
+//! Check the `VERGEN_CARGO_*` instructions as cargo sees them
+
+#![cfg_attr(nightly, deny(clippy::all, clippy::pedantic))]
+// restriction lints: handle every error, never panic, and say why a lint is
+// allowed (see CLAUDE.md)
+#![cfg_attr(
+    nightly,
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::get_unwrap,
+        clippy::unwrap_in_result,
+        clippy::allow_attributes_without_reason,
+    )
+)]
+
 #[cfg(feature = "cargo")]
 mod test_cargo {
     use std::sync::LazyLock;
 
+    use anyhow::Result;
     #[cfg(feature = "cargo_metadata")]
     use cargo_metadata::DependencyKind;
     use regex::Regex;
@@ -32,7 +63,7 @@ mod test_cargo {
     static CARGO_DEP_RV_RE_STR: LazyLock<&'static str> = LazyLock::new(
         || r"(?m)^cargo:rustc-env=VERGEN_CARGO_DEPENDENCIES=rustversion 1\.0\.[0-9]{2,}$",
     );
-    static CARGO_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    fn cargo_regex() -> Result<Regex> {
         let re_str = [
             *CARGO_DEBUG_RE_STR,
             *CARGO_FEA_RE_STR,
@@ -42,10 +73,10 @@ mod test_cargo {
             *CARGO_DEP_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
+        Ok(Regex::new(&re_str)?)
+    }
     #[cfg(feature = "cargo_metadata")]
-    static CARGO_REGEX_NO_DEP: LazyLock<Regex> = LazyLock::new(|| {
+    fn cargo_regex_no_dep() -> Result<Regex> {
         let re_str = [
             *CARGO_DEBUG_RE_STR,
             *CARGO_FEA_RE_STR,
@@ -53,17 +84,20 @@ mod test_cargo {
             *CARGO_TT_RE_STR,
         ]
         .join("\n");
-        Regex::new(&re_str).unwrap()
-    });
+        Ok(Regex::new(&re_str)?)
+    }
     #[cfg(feature = "cargo_metadata")]
-    static CARGO_REGEX_NAME: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(&CARGO_DEP_NAME_RE_STR).unwrap());
+    fn cargo_regex_name() -> Result<Regex> {
+        Ok(Regex::new(&CARGO_DEP_NAME_RE_STR)?)
+    }
     #[cfg(feature = "cargo_metadata")]
-    static CARGO_REGEX_DK: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(&CARGO_DEP_DK_RE_STR).unwrap());
+    fn cargo_regex_dk() -> Result<Regex> {
+        Ok(Regex::new(&CARGO_DEP_DK_RE_STR)?)
+    }
     #[cfg(feature = "cargo_metadata")]
-    static CARGO_REGEX_RV: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(&CARGO_DEP_RV_RE_STR).unwrap());
+    fn cargo_regex_rv() -> Result<Regex> {
+        Ok(Regex::new(&CARGO_DEP_RV_RE_STR)?)
+    }
 
     #[test]
     #[serial]
@@ -75,7 +109,7 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX.is_match(&output));
+            assert!(cargo_regex()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());
@@ -92,7 +126,7 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX.is_match(&output));
+            assert!(cargo_regex()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());
@@ -109,7 +143,7 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX_NO_DEP.is_match(&output));
+            assert!(cargo_regex_no_dep()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());
@@ -126,8 +160,8 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX.is_match(&output));
-            assert!(CARGO_REGEX_NAME.is_match(&output));
+            assert!(cargo_regex()?.is_match(&output));
+            assert!(cargo_regex_name()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());
@@ -146,8 +180,8 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX_NO_DEP.is_match(&output));
-            assert!(CARGO_REGEX_RV.is_match(&output));
+            assert!(cargo_regex_no_dep()?.is_match(&output));
+            assert!(cargo_regex_rv()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());
@@ -167,8 +201,8 @@ mod test_cargo {
                 .add_instructions(&cargo)?
                 .emit_to(&mut stdout_buf)?;
             let output = String::from_utf8_lossy(&stdout_buf);
-            assert!(CARGO_REGEX.is_match(&output));
-            assert!(CARGO_REGEX_DK.is_match(&output));
+            assert!(cargo_regex()?.is_match(&output));
+            assert!(cargo_regex_dk()?.is_match(&output));
             Ok(())
         });
         assert!(result.is_ok());

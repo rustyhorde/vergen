@@ -23,14 +23,9 @@ impl Serialize for Pretty {
         let mut pretty_c = self.clone();
         pretty_c.populate_fmt();
 
-        let mut field_count = 1;
-
-        if pretty_c.prefix.is_some() {
-            field_count += 1;
-        }
-        if pretty_c.suffix.is_some() {
-            field_count += 1;
-        }
+        let field_count = 1_usize
+            .saturating_add(usize::from(pretty_c.prefix.is_some()))
+            .saturating_add(usize::from(pretty_c.suffix.is_some()));
 
         if field_count == 1 && self.flatten {
             serializer.serialize_newtype_struct("VarsTuple", &VarsTuple(pretty_c.vars))
@@ -66,6 +61,7 @@ impl Serialize for VarsTuple {
 mod test {
     use crate::{Prefix, Pretty, Suffix, utils::test_utils::TEST_PREFIX_SUFFIX, vergen_pretty_env};
     use anyhow::Result;
+    use serde_json::to_string;
 
     const VARS: &str = r#"vars":{"#;
     const PREFIX: &str = r#""prefix":{"lines":["#;
@@ -74,7 +70,7 @@ mod test {
     #[test]
     fn pretty_serialize_works() -> Result<()> {
         let pretty = Pretty::builder().env(vergen_pretty_env!()).build();
-        let val = serde_json::to_string(&pretty)?;
+        let val = to_string(&pretty)?;
         assert!(val.contains(VARS));
         Ok(())
     }
@@ -88,7 +84,7 @@ mod test {
             .env(vergen_pretty_env!())
             .prefix(prefix)
             .build();
-        let val = serde_json::to_string(&pretty)?;
+        let val = to_string(&pretty)?;
         assert!(val.contains(VARS));
         assert!(val.contains(PREFIX));
         Ok(())
@@ -103,7 +99,7 @@ mod test {
             .env(vergen_pretty_env!())
             .suffix(suffix)
             .build();
-        let val = serde_json::to_string(&pretty)?;
+        let val = to_string(&pretty)?;
         assert!(val.contains(VARS));
         assert!(val.contains(SUFFIX));
         Ok(())
@@ -115,7 +111,7 @@ mod test {
             .env(vergen_pretty_env!())
             .flatten(true)
             .build();
-        let val = serde_json::to_string(&pretty)?;
+        let val = to_string(&pretty)?;
         assert!(!val.contains(VARS));
         assert!(!val.contains(PREFIX));
         assert!(!val.contains(SUFFIX));

@@ -6,7 +6,7 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::{prefix::Prefix, suffix::Suffix};
+use crate::pretty::{prefix::Prefix, suffix::Suffix};
 #[cfg(not(feature = "color"))]
 use crate::utils::indent_continuation;
 use crate::utils::{has_value, split_key, split_kv};
@@ -204,8 +204,8 @@ impl Pretty {
             .iter()
             .filter_map(has_value)
             .filter(filter_fn)
-            .filter_map(split_key)
-            .filter_map(split_kv)
+            .map(split_key)
+            .map(split_kv)
             .collect();
         let max_label = vm_iter
             .iter()
@@ -223,25 +223,34 @@ impl Pretty {
     }
 
     #[cfg(not(feature = "color"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn inner_display<T>(&self, writer: &mut T, key: &str, value: &str) -> Result<()>
     where
         T: Write + ?Sized,
     {
-        let value = indent_continuation(value, key.len() + 2, str::to_string);
+        let value = indent_continuation(value, key.len().saturating_add(2), str::to_string);
         Ok(writeln!(writer, "{key}: {value}")?)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Pretty;
+    use crate::pretty::Pretty;
     use crate::{utils::test_utils::is_empty, vergen_pretty_env};
-    use anyhow::Result;
-    use std::io::Write;
+    use anyhow::{Context, Result, bail};
+    #[cfg(feature = "color")]
+    use console::strip_ansi_codes;
+    use std::{collections::BTreeMap, io::Write};
 
     #[test]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn pretty_clone_works() {
         let map = vergen_pretty_env!();
         let pretty = Pretty::builder().env(map).build();
@@ -306,7 +315,7 @@ mod tests {
 
     #[test]
     fn multiline_commit_message_aligns_under_value() -> Result<()> {
-        let mut map = std::collections::BTreeMap::new();
+        let mut map = BTreeMap::new();
         let _old = map.insert("VERGEN_GIT_BRANCH", Some("master"));
         let _old = map.insert(
             "VERGEN_GIT_COMMIT_MESSAGE",
@@ -316,16 +325,18 @@ mod tests {
         Pretty::builder().env(map).build().display(&mut stdout)?;
         let output = String::from_utf8(stdout)?;
         #[cfg(feature = "color")]
-        let output = console::strip_ansi_codes(&output).to_string();
+        let output = strip_ansi_codes(&output).to_string();
         let lines: Vec<&str> = output.lines().collect();
-        assert_eq!(lines.len(), 5);
-        let value_col = lines[1]
+        let [_, subject, blank, one, two] = lines.as_slice() else {
+            bail!("expected 5 lines: {output}");
+        };
+        let value_col = subject
             .find("feat: subject")
-            .expect("subject on first line");
-        assert_eq!(lines[2], "");
-        assert_eq!(lines[3].find("* detail one"), Some(value_col));
-        assert_eq!(lines[3][..value_col].trim(), "");
-        assert_eq!(lines[4].find("* detail two"), Some(value_col));
+            .context("no subject on the first line")?;
+        assert_eq!(*blank, "");
+        assert_eq!(one.find("* detail one"), Some(value_col));
+        assert_eq!(one.get(..value_col).map(str::trim), Some(""));
+        assert_eq!(two.find("* detail two"), Some(value_col));
         Ok(())
     }
 }

@@ -45,7 +45,6 @@ pub struct StyleWith;
 /// regardless of the current terminal, then parses those sequences back into
 /// the `"bold.red.on_blue"` format understood by [`Style::from_dotted_str`].
 fn style_to_dotted(style: &Style) -> String {
-    #[allow(clippy::items_after_statements)]
     let raw = style.clone().force_styling(true).apply_to("").to_string();
     if raw.is_empty() {
         return String::new();
@@ -76,10 +75,16 @@ fn style_to_dotted(style: &Style) -> String {
 }
 
 #[cfg(feature = "color")]
+/// The name for code `n` in `names`, whose first entry is for code `first`.
+fn name_at(names: &[&str], n: u8, first: u8) -> Option<String> {
+    let index = usize::from(n.checked_sub(first)?);
+    names.get(index).map(ToString::to_string)
+}
+
+#[cfg(feature = "color")]
 /// Parse one ANSI SGR parameter string (e.g. `"31"`, `"38;5;196"`,
 /// `"48;2;255;0;128"`) and push the corresponding dotted format part(s).
 fn push_dotted_parts(code: &str, parts: &mut Vec<String>) {
-    #[allow(clippy::items_after_statements)]
     let segs: Vec<&str> = code.split(';').collect();
     match segs.as_slice() {
         // Single numeric code
@@ -99,14 +104,14 @@ fn push_dotted_parts(code: &str, parts: &mut Vec<String>) {
                         "hidden",
                         "strikethrough",
                     ];
-                    parts.push(ATTRS[(n - 1) as usize].to_string());
+                    parts.extend(name_at(&ATTRS, n, 1));
                 }
                 // Basic foreground colors: 30 (Black) … 37 (White)
                 30..=37 => {
                     const FG: [&str; 8] = [
                         "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
                     ];
-                    parts.push(FG[(n - 30) as usize].to_string());
+                    parts.extend(name_at(&FG, n, 30));
                 }
                 // Basic background colors: 40 (Black) … 47 (White)
                 40..=47 => {
@@ -120,7 +125,7 @@ fn push_dotted_parts(code: &str, parts: &mut Vec<String>) {
                         "on_cyan",
                         "on_white",
                     ];
-                    parts.push(BG[(n - 40) as usize].to_string());
+                    parts.extend(name_at(&BG, n, 40));
                 }
                 _ => {}
             }
@@ -246,10 +251,18 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedString, Level, D> for LevelWi
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "trace")]
+    use crate::pretty::feature::rkyv_support::LevelWith;
     #[cfg(feature = "color")]
-    use super::style_to_dotted;
+    use crate::pretty::feature::rkyv_support::{StyleWith, style_to_dotted};
     #[cfg(feature = "color")]
     use console::Style;
+    #[cfg(feature = "color")]
+    use rkyv::with::Map;
+    #[cfg(any(feature = "color", feature = "trace"))]
+    use rkyv::{Archive, Deserialize, Serialize, from_bytes, rancor::Error, to_bytes};
+    #[cfg(feature = "trace")]
+    use tracing::Level;
 
     #[cfg(feature = "color")]
     #[test]
@@ -340,7 +353,6 @@ mod tests {
     #[cfg(feature = "trace")]
     #[test]
     fn level_as_str_round_trips() {
-        use tracing::Level;
         for (level, expected) in [
             (Level::TRACE, "TRACE"),
             (Level::DEBUG, "DEBUG"),
@@ -355,8 +367,6 @@ mod tests {
     #[cfg(feature = "trace")]
     #[test]
     fn level_default_fallback() {
-        use super::LevelWith;
-        use tracing::Level;
         let levels = [
             Level::TRACE,
             Level::DEBUG,
@@ -365,7 +375,7 @@ mod tests {
             Level::ERROR,
         ];
         for level in levels {
-            assert_eq!(level.as_str().parse::<Level>().unwrap(), level);
+            assert_eq!(level.as_str().parse::<Level>().ok(), Some(level));
         }
         let _ = LevelWith;
     }
@@ -432,7 +442,7 @@ mod tests {
     #[cfg(feature = "color")]
     #[test]
     fn push_dotted_parts_unrecognised_codes_are_ignored() {
-        use super::push_dotted_parts;
+        use crate::pretty::feature::rkyv_support::push_dotted_parts;
 
         let mut parts: Vec<String> = Vec::new();
 
@@ -457,46 +467,38 @@ mod tests {
     /// machinery: `resolve_with`, `serialize_with`, and `deserialize_with` are
     /// all exercised by the serialize + deserialize cycle below.
     #[cfg(feature = "color")]
-    #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+    #[derive(Archive, Serialize, Deserialize)]
     struct StyleWrap {
-        #[rkyv(with = rkyv::with::Map<super::StyleWith>)]
+        #[rkyv(with = Map<StyleWith>)]
         style: Option<Style>,
     }
 
     #[cfg(feature = "color")]
     #[test]
-    fn style_with_rkyv_round_trip_some() {
+    fn style_with_rkyv_round_trip_some() -> Result<(), Error> {
         let original = StyleWrap {
             style: Some(Style::new().bold().red()),
         };
-        let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&original).unwrap();
-        let restored = rkyv::from_bytes::<StyleWrap, rkyv::rancor::Error>(&bytes).unwrap();
-        let orig_ansi = original
-            .style
-            .as_ref()
-            .unwrap()
-            .clone()
-            .force_styling(true)
-            .apply_to("x")
-            .to_string();
-        let rest_ansi = restored
-            .style
-            .as_ref()
-            .unwrap()
-            .clone()
-            .force_styling(true)
-            .apply_to("x")
-            .to_string();
-        assert_eq!(orig_ansi, rest_ansi);
+        let bytes = to_bytes::<Error>(&original)?;
+        let restored = from_bytes::<StyleWrap, Error>(&bytes)?;
+        let ansi = |wrap: StyleWrap| {
+            wrap.style
+                .map(|style| style.force_styling(true).apply_to("x").to_string())
+        };
+        let orig_ansi = ansi(original);
+        assert!(orig_ansi.is_some());
+        assert_eq!(orig_ansi, ansi(restored));
+        Ok(())
     }
 
     #[cfg(feature = "color")]
     #[test]
-    fn style_with_rkyv_round_trip_none() {
+    fn style_with_rkyv_round_trip_none() -> Result<(), Error> {
         let original = StyleWrap { style: None };
-        let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&original).unwrap();
-        let restored = rkyv::from_bytes::<StyleWrap, rkyv::rancor::Error>(&bytes).unwrap();
+        let bytes = to_bytes::<Error>(&original)?;
+        let restored = from_bytes::<StyleWrap, Error>(&bytes)?;
         assert!(restored.style.is_none());
+        Ok(())
     }
 
     /// A minimal struct that exercises `LevelWith` through rkyv's derive
@@ -506,16 +508,15 @@ mod tests {
     /// fallback arm in `deserialize_with`, so running all five levels gives
     /// full branch coverage.
     #[cfg(feature = "trace")]
-    #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+    #[derive(Archive, Serialize, Deserialize)]
     struct LevelWrap {
-        #[rkyv(with = super::LevelWith)]
-        level: tracing::Level,
+        #[rkyv(with = LevelWith)]
+        level: Level,
     }
 
     #[cfg(feature = "trace")]
     #[test]
-    fn level_with_rkyv_round_trip() {
-        use tracing::Level;
+    fn level_with_rkyv_round_trip() -> Result<(), Error> {
         for level in [
             Level::TRACE,
             Level::DEBUG,
@@ -524,10 +525,11 @@ mod tests {
             Level::ERROR,
         ] {
             let original = LevelWrap { level };
-            let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&original).unwrap();
-            let restored = rkyv::from_bytes::<LevelWrap, rkyv::rancor::Error>(&bytes).unwrap();
+            let bytes = to_bytes::<Error>(&original)?;
+            let restored = from_bytes::<LevelWrap, Error>(&bytes)?;
             assert_eq!(restored.level, level);
         }
+        Ok(())
     }
 
     // ── Derived-trait coverage ────────────────────────────────────────────────
@@ -535,7 +537,6 @@ mod tests {
     #[cfg(feature = "color")]
     #[test]
     fn style_with_clone_and_debug() {
-        use super::StyleWith;
         let sw = StyleWith;
         let cloned = sw;
         let _unused = format!("{cloned:?}");
@@ -544,7 +545,6 @@ mod tests {
     #[cfg(feature = "trace")]
     #[test]
     fn level_with_clone_and_debug() {
-        use super::LevelWith;
         let lw = LevelWith;
         let cloned = lw;
         let _unused = format!("{cloned:?}");

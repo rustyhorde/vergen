@@ -261,7 +261,7 @@ pub(crate) mod vergen_key {
     ))
 ))]
 mod test {
-    use super::vergen_key::VergenKey;
+    use crate::keys::vergen_key::VergenKey;
     use anyhow::Result;
     use std::{
         cmp::Ordering,
@@ -276,7 +276,11 @@ mod test {
     }
 
     #[test]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn vergen_key_clone_works() {
         let key = VergenKey::Empty;
         let another = key.clone();
@@ -320,7 +324,7 @@ mod test {
 
 #[cfg(all(test, all(feature = "build", feature = "cargo")))]
 mod test {
-    use super::vergen_key::VergenKey;
+    use crate::keys::vergen_key::VergenKey;
     use anyhow::Result;
     use std::{
         cmp::Ordering,
@@ -330,7 +334,11 @@ mod test {
     };
 
     #[test]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn vergen_key_clone_works() {
         let key = VergenKey::BuildDate;
         let another = key.clone();

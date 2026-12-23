@@ -17,7 +17,10 @@ use std::{
 /// The `Emitter` will emit cargo instructions (i.e. cargo:rustc-env=NAME=VALUE)
 /// base on the configuration you enable.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Emitter {
     idempotent: bool,
     default_on_error: bool,
@@ -384,7 +387,10 @@ impl Emitter {
     /// Multi-line values (currently only `VERGEN_GIT_COMMIT_MESSAGE`) are escaped
     /// with [`escape_newlines`](Self::escape_newlines) so the newlines survive.
     /// All other values have their newlines stripped.
-    #[cfg_attr(not(feature = "git"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "git"),
+        allow(unused_variables, reason = "only the git instructions look at the key")
+    )]
     fn sanitize_value(key: VergenKey, value: &str) -> String {
         #[cfg(feature = "git")]
         if matches!(key, VergenKey::GitCommitMessage) {
@@ -398,7 +404,10 @@ impl Emitter {
     /// * a backslash becomes two backslashes
     /// * a line feed becomes a backslash followed by `n`
     /// * carriage returns are dropped (so `CRLF` line endings become `\n`)
-    #[cfg_attr(not(feature = "git"), allow(dead_code))]
+    #[cfg_attr(
+        not(feature = "git"),
+        allow(dead_code, reason = "only the git commit message has newlines to keep")
+    )]
     fn escape_newlines(s: &str) -> String {
         let mut escaped = String::with_capacity(s.len());
         for c in s.chars() {
@@ -510,10 +519,13 @@ impl Emitter {
     ///
     #[cfg(feature = "emit_and_set")]
     #[cfg_attr(coverage_nightly, coverage(off))]
+    #[allow(unsafe_code, reason = "setting environment variables is unsafe")]
     pub fn emit_and_set(&self) -> Result<()> {
         self.emit_output(&mut io::stdout()).map(|()| {
             for (k, v) in &self.cargo_rustc_env_map {
                 if env::var(k.name()).is_err() {
+                    // SAFETY: this is meant for `build.rs`, which has to call it before
+                    // it starts threads that use the environment.
                     unsafe {
                         env::set_var(k.name(), Self::sanitize_value(*k, v));
                     }
@@ -547,7 +559,7 @@ impl Emitter {
 
 #[cfg(test)]
 pub(crate) mod test {
-    use super::Emitter;
+    use crate::emitter::Emitter;
     use anyhow::Result;
     use serial_test::serial;
     use std::io::Write;
@@ -576,7 +588,11 @@ pub(crate) mod test {
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn emitter_clone_works() {
         let emitter = Emitter::default();
         let another = emitter.clone();

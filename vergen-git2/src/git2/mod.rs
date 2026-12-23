@@ -1,4 +1,4 @@
-// Copyright (c) 2022 pud developers
+// Copyright (c) 2022 vergen developers
 //
 // Licensed under the Apache License, Version 2.0
 // <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
@@ -6,8 +6,8 @@
 // option. All files in the project carrying such notice may not be copied,
 // modified, or distributed except according to those terms.
 
-use self::git2_builder::Empty;
-#[cfg(test)]
+use crate::git2::git2_builder::Empty;
+#[cfg(any(test, feature = "allow_remote"))]
 use anyhow::anyhow;
 use anyhow::{Error, Result};
 use bon::Builder;
@@ -23,6 +23,8 @@ use time::{
     OffsetDateTime, UtcOffset,
     format_description::{self, well_known::Iso8601},
 };
+#[cfg(feature = "vcs_info")]
+use vergen_lib::vcs_info;
 use vergen_lib::{
     AddEntries, CargoRerunIfChanged, CargoRustcEnvMap, CargoWarning, DefaultConfig, Describe,
     Dirty, Sha, VergenKey, add_default_map_entry, add_map_entry, add_unavailable_map_entry,
@@ -34,8 +36,14 @@ use vergen_lib::{
 };
 #[cfg(feature = "allow_remote")]
 use {
-    git2_rs::{FetchOptions, build::RepoBuilder},
-    std::env::temp_dir,
+    git2_rs::{
+        AutotagOption, FetchOptions,
+        build::{CheckoutBuilder, RepoBuilder},
+    },
+    std::{
+        env::temp_dir,
+        fs::{create_dir_all, remove_dir_all},
+    },
 };
 
 /// The `VERGEN_GIT_*` configuration features
@@ -86,7 +94,10 @@ use {
 /// ```
 ///
 #[derive(Builder, Clone, Debug, PartialEq)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one option on or off"
+)]
 pub struct Git2 {
     /// Configures the default values.
     /// If set to `true` all defaults are in "enabled" state.
@@ -347,7 +358,10 @@ impl Git2 {
     }
 
     #[cfg(all(not(test), feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn try_local(&self) -> bool {
         true
     }
@@ -368,7 +382,10 @@ impl Git2 {
     }
 
     #[cfg(not(feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn get_repository(
         &self,
         repo_dir: &PathBuf,
@@ -390,16 +407,14 @@ impl Git2 {
         } else if self.try_remote()
             && let Some(remote_url) = &self.remote_url
         {
-            use git2_rs::build::CheckoutBuilder;
-
             let repo_path = if let Some(path) = &self.remote_repo_path {
                 path.clone()
             } else {
                 temp_dir().join("vergen-git2")
             };
-            std::fs::create_dir_all(&repo_path)?;
+            create_dir_all(&repo_path)?;
             let mut fetch_opts = FetchOptions::new();
-            let _ = fetch_opts.download_tags(git2_rs::AutotagOption::All);
+            let _ = fetch_opts.download_tags(AutotagOption::All);
             // libgit2's local transport (file:// URLs and plain paths) rejects
             // shallow fetches, so only request a depth for network remotes.
             let is_local =
@@ -416,7 +431,7 @@ impl Git2 {
                 let (obj, reference) = repo.revparse_ext(&spec)?;
                 repo.checkout_tree(&obj, Some(CheckoutBuilder::new().force()))?;
                 if let Some(gref) = reference {
-                    repo.set_head(gref.name().unwrap())?;
+                    repo.set_head(gref.name()?)?;
                 } else {
                     // detached head
                     repo.set_head_detached(obj.id())?;
@@ -428,7 +443,7 @@ impl Git2 {
             ));
             Ok(repo)
         } else {
-            Err(anyhow::anyhow!(
+            Err(anyhow!(
                 "Could not find a git repository at '{}'",
                 repo_dir.display()
             ))
@@ -436,7 +451,10 @@ impl Git2 {
     }
 
     #[cfg(not(feature = "allow_remote"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn cleanup(&self) {}
 
     #[cfg(feature = "allow_remote")]
@@ -446,15 +464,18 @@ impl Git2 {
             // If we used a remote URL, we should clean up the repo we cloned
             if let Some(path) = &self.remote_repo_path {
                 if path.exists() {
-                    let _ = std::fs::remove_dir_all(path).ok();
+                    let _ = remove_dir_all(path).ok();
                 }
             } else if temp_dir.exists() {
-                let _ = std::fs::remove_dir_all(temp_dir).ok();
+                let _ = remove_dir_all(temp_dir).ok();
             }
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one short block per instruction reads better than many helpers"
+    )]
     fn inner_add_entries(
         &self,
         idempotent: bool,
@@ -696,7 +717,7 @@ impl Git2 {
         } else {
             let locals = repo.branches(Some(BranchType::Local))?;
             let mut found_head = false;
-            for (local, _bt) in locals.filter_map(std::result::Result::ok) {
+            for (local, _bt) in locals.filter_map(Result::ok) {
                 if local.is_head()
                     && let Ok(name) = local.name()
                 {
@@ -891,14 +912,17 @@ impl Git2 {
     #[cfg(feature = "vcs_info")]
     fn vcs_fallback(&self) -> Option<(String, bool)> {
         if self.vcs_info_fallback {
-            vergen_lib::vcs_info()
+            vcs_info()
         } else {
             None
         }
     }
 
     #[cfg(not(feature = "vcs_info"))]
-    #[allow(clippy::unused_self)]
+    #[allow(
+        clippy::unused_self,
+        reason = "the variant for the other configuration uses `self`"
+    )]
     fn vcs_fallback(&self) -> Option<(String, bool)> {
         None
     }
@@ -923,7 +947,10 @@ impl AddEntries for Git2 {
         Ok(())
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one short block per instruction reads better than many helpers"
+    )]
     fn add_default_entries(
         &self,
         config: &DefaultConfig,
@@ -1048,13 +1075,14 @@ impl AddEntries for Git2 {
 
 #[cfg(test)]
 mod test {
-    use super::Git2;
-    use anyhow::Result;
+    use crate::git2::Git2;
+    use anyhow::{Context, Result};
     use git2_rs::Repository;
     use serial_test::serial;
     #[cfg(unix)]
     use std::io::stdout;
     use std::{collections::BTreeMap, env::current_dir, io::Write};
+    use temp_env::with_var;
     #[cfg(unix)]
     use test_util::TEST_MTIME;
     use test_util::TestRepos;
@@ -1063,7 +1091,11 @@ mod test {
 
     #[test]
     #[serial]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn git2_clone_works() {
         let git2 = Git2::all_git();
         let another = git2.clone();
@@ -1284,7 +1316,7 @@ mod test {
 
     #[test]
     #[serial]
-    fn source_date_epoch_does_not_affect_git() {
+    fn source_date_epoch_does_not_affect_git() -> Result<()> {
         // SOURCE_DATE_EPOCH must not influence the git commit date/timestamp;
         // those derive from the commit and are already reproducible (#452). The
         // git output must therefore be identical whether or not it is set.
@@ -1299,9 +1331,10 @@ mod test {
                 .emit_to(&mut stdout_buf)?;
             Ok(String::from_utf8_lossy(&stdout_buf).into_owned())
         }
-        let without = temp_env::with_var("SOURCE_DATE_EPOCH", None::<&str>, emit);
-        let with = temp_env::with_var("SOURCE_DATE_EPOCH", Some("1671809360"), emit);
-        assert_eq!(without.unwrap(), with.unwrap());
+        let without = with_var("SOURCE_DATE_EPOCH", None::<&str>, emit);
+        let with = with_var("SOURCE_DATE_EPOCH", Some("1671809360"), emit);
+        assert_eq!(without?, with?);
+        Ok(())
     }
 
     #[test]
@@ -1315,7 +1348,7 @@ mod test {
         // emission succeeds even with fail_on_error.
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Git2::builder().commit_date(true).build();
@@ -1338,7 +1371,7 @@ mod test {
 
         let source = [0x66, 0x6f, 0x80, 0x6f];
         let os_str = OsStr::from_bytes(&source[..]);
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Git2::builder().commit_date(true).build();
@@ -1363,7 +1396,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Git2::builder().commit_date(true).build();
@@ -1387,7 +1420,7 @@ mod test {
         let source = [0x0066, 0x006f, 0xD800, 0x006f];
         let os_string = OsString::from_wide(&source[..]);
         let os_str = os_string.as_os_str();
-        temp_env::with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
+        with_var("SOURCE_DATE_EPOCH", Some(os_str), || {
             let result = || -> Result<bool> {
                 let mut stdout_buf = vec![];
                 let gix = Git2::builder().commit_date(true).build();
@@ -1440,8 +1473,10 @@ mod test {
     #[serial]
     #[cfg(feature = "allow_remote")]
     fn remote_clone_with_path_works() -> Result<()> {
+        use std::env::temp_dir;
+
         let repo = TestRepos::new(false, false, false)?;
-        let remote_path = std::env::temp_dir().join("blah");
+        let remote_path = temp_dir().join("blah");
         let git2 = Git2::all()
             // For testing only
             .force_remote(true)
@@ -1518,11 +1553,17 @@ mod test {
     #[serial]
     #[cfg(feature = "vcs_info")]
     fn vcs_info_fallback_populates_sha_and_dirty() -> Result<()> {
+        use std::{
+            env::temp_dir,
+            fs::{File, create_dir_all, remove_dir_all},
+            process::id,
+        };
+
         use std::io::Write as _;
 
-        let tmp = std::env::temp_dir().join(format!("vergen_vcs_info_{}", std::process::id()));
-        std::fs::create_dir_all(&tmp)?;
-        let mut file = std::fs::File::create(tmp.join(".cargo_vcs_info.json"))?;
+        let tmp = temp_dir().join(format!("vergen_vcs_info_{}", id()));
+        create_dir_all(&tmp)?;
+        let mut file = File::create(tmp.join(".cargo_vcs_info.json"))?;
         write!(
             file,
             r#"{{"git":{{"sha1":"deadbeef","dirty":true}},"path_in_vcs":""}}"#
@@ -1538,7 +1579,7 @@ mod test {
             .build();
 
         let mut stdout_buf = vec![];
-        temp_env::with_var(
+        with_var(
             "CARGO_MANIFEST_DIR",
             Some(tmp.as_os_str()),
             || -> Result<()> {
@@ -1549,7 +1590,7 @@ mod test {
         )?;
 
         let output = String::from_utf8_lossy(&stdout_buf);
-        let _ = std::fs::remove_dir_all(&tmp).ok();
+        let _ = remove_dir_all(&tmp).ok();
         assert!(
             output.contains("cargo:rustc-env=VERGEN_GIT_SHA=deadbeef"),
             "{output}"
@@ -1573,7 +1614,7 @@ mod test {
         let line = output
             .lines()
             .find(|l| l.starts_with("cargo:rustc-env=VERGEN_GIT_COMMIT_TIMESTAMP_UNIX="))
-            .expect("unix commit timestamp emitted");
+            .context("unix commit timestamp not emitted")?;
         let value = line.trim_start_matches("cargo:rustc-env=VERGEN_GIT_COMMIT_TIMESTAMP_UNIX=");
         assert!(value.parse::<i64>().is_ok(), "value: {value}");
         Ok(())
@@ -1595,7 +1636,7 @@ mod test {
     #[test]
     #[serial]
     fn commit_timestamp_unix_override_works() {
-        temp_env::with_var("VERGEN_GIT_COMMIT_TIMESTAMP_UNIX", Some("12345"), || {
+        with_var("VERGEN_GIT_COMMIT_TIMESTAMP_UNIX", Some("12345"), || {
             let result = || -> Result<()> {
                 let git2 = Git2::builder().commit_timestamp_unix(true).build();
                 let mut stdout_buf = vec![];

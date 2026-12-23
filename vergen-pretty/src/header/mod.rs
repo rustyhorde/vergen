@@ -1,4 +1,4 @@
-// Copyright (c) 2022 pud developers
+// Copyright (c) 2022 vergen developers
 //
 // Licensed under the Apache License, Version 2.0
 // <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0> or the MIT
@@ -14,7 +14,7 @@ use anyhow::Result;
 use bon::Builder;
 use console::Style;
 #[cfg(feature = "color")]
-use rand::RngExt;
+use rand::{RngExt, rng};
 use std::{collections::BTreeMap, io::Write};
 
 #[cfg(feature = "color")]
@@ -168,7 +168,7 @@ fn trace(_config: &Config) {}
 #[cfg(feature = "color")]
 fn get_style(random_style: bool, style_opt: Option<Style>) -> Style {
     if random_style {
-        let mut rng = rand::rng();
+        let mut rng = rng();
         from_u8(rng.random_range(0..7))
     } else if let Some(style) = style_opt {
         style
@@ -178,7 +178,10 @@ fn get_style(random_style: bool, style_opt: Option<Style>) -> Style {
 }
 
 #[cfg(not(feature = "color"))]
-#[allow(clippy::needless_pass_by_value)]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches the `color` variant"
+)]
 fn get_style(_random_style: bool, _style_opt: Option<Style>) -> Style {
     Style::new()
 }
@@ -231,19 +234,17 @@ fn get_suffix(suffix_opt: Option<&'static str>, _app_style: &Style) -> Suffix {
 
 #[cfg(test)]
 mod test {
-    use super::Config;
+    use crate::header::Config;
     #[cfg(feature = "color")]
-    use super::from_u8;
+    use crate::header::from_u8;
     #[cfg(feature = "__vergen_test")]
-    use super::header;
+    use crate::header::header;
     use anyhow::Result;
     #[cfg(feature = "color")]
     use console::Style;
     #[cfg(feature = "__vergen_test")]
     use regex::Regex;
     use std::io::Write;
-    #[cfg(feature = "__vergen_test")]
-    use std::sync::LazyLock;
 
     #[cfg(feature = "__vergen_test")]
     const HEADER_PREFIX: &str = r"██████╗ ██╗   ██╗██████╗ ██╗    ██╗
@@ -262,17 +263,24 @@ mod test {
 ";
 
     #[cfg(feature = "__vergen_test")]
-    static BUILD_TIMESTAMP: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"Timestamp \(  build\)").unwrap());
+    fn build_timestamp() -> Result<Regex> {
+        Ok(Regex::new(r"Timestamp \(  build\)")?)
+    }
     #[cfg(feature = "__vergen_test")]
-    static BUILD_SEMVER: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"Semver \(  rustc\)").unwrap());
+    fn build_semver() -> Result<Regex> {
+        Ok(Regex::new(r"Semver \(  rustc\)")?)
+    }
     #[cfg(feature = "__vergen_test")]
-    static GIT_BRANCH: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"Branch \(    git\)").unwrap());
+    fn git_branch() -> Result<Regex> {
+        Ok(Regex::new(r"Branch \(    git\)")?)
+    }
 
     #[test]
-    #[allow(clippy::clone_on_copy, clippy::redundant_clone)]
+    #[allow(
+        clippy::clone_on_copy,
+        clippy::redundant_clone,
+        reason = "the test covers the `Clone` impl"
+    )]
     fn header_clone_works() {
         let config = Config::default();
         let another = config.clone();
@@ -303,36 +311,35 @@ mod test {
 
     #[test]
     #[cfg(feature = "__vergen_test")]
-    fn header_default() {
-        use super::Config;
+    fn header_default() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
         let config = Config::builder().env(vergen_pretty_env!()).build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 
     #[test]
     #[cfg(feature = "__vergen_test")]
-    fn header_no_writer() {
-        use super::Config;
+    fn header_no_writer() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let buf: Vec<u8> = vec![];
         let config = Config::builder().env(vergen_pretty_env!()).build();
-        assert!(header(&config, None::<&mut Vec<u8>>).is_ok());
+        header(&config, None::<&mut Vec<u8>>)?;
         assert_eq!(buf.len(), 0);
+        Ok(())
     }
 
     #[test]
     #[cfg(feature = "__vergen_test")]
-    fn header_all() {
-        use super::Config;
+    fn header_all() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
@@ -341,18 +348,18 @@ mod test {
             .env(vergen_pretty_env!())
             .suffix(HEADER_SUFFIX)
             .build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 
     #[test]
     #[cfg(all(feature = "__vergen_test", feature = "color"))]
-    fn header_all_color_random() {
-        use super::Config;
+    fn header_all_color_random() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
@@ -362,18 +369,18 @@ mod test {
             .env(vergen_pretty_env!())
             .suffix(HEADER_SUFFIX)
             .build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 
     #[test]
     #[cfg(all(feature = "__vergen_test", feature = "color"))]
-    fn header_all_color_specific() {
-        use super::Config;
+    fn header_all_color_specific() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
@@ -383,19 +390,19 @@ mod test {
             .env(vergen_pretty_env!())
             .suffix(HEADER_SUFFIX)
             .build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 
     #[test]
     #[cfg(debug_assertions)]
     #[cfg(feature = "__vergen_test")]
-    fn header_writes() {
-        use super::Config;
+    fn header_writes() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
@@ -403,19 +410,19 @@ mod test {
             .prefix(HEADER_PREFIX)
             .env(vergen_pretty_env!())
             .build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 
     #[test]
     #[cfg(not(debug_assertions))]
     #[cfg(feature = "__vergen_test")]
-    fn header_writes() {
-        use super::Config;
+    fn header_writes() -> Result<()> {
         use crate::vergen_pretty_env;
 
         let mut buf = vec![];
@@ -423,11 +430,12 @@ mod test {
             .prefix(HEADER_PREFIX)
             .env(vergen_pretty_env!())
             .build();
-        assert!(header(&config, Some(&mut buf)).is_ok());
+        header(&config, Some(&mut buf))?;
         assert_ne!(buf.len(), 0);
         let header_str = String::from_utf8_lossy(&buf);
-        assert!(BUILD_TIMESTAMP.is_match(&header_str));
-        assert!(BUILD_SEMVER.is_match(&header_str));
-        assert!(GIT_BRANCH.is_match(&header_str));
+        assert!(build_timestamp()?.is_match(&header_str));
+        assert!(build_semver()?.is_match(&header_str));
+        assert!(git_branch()?.is_match(&header_str));
+        Ok(())
     }
 }
