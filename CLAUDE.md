@@ -82,22 +82,20 @@ Each git-backend crate (`vergen-git2`, `vergen-gitcl`, `vergen-gix`) is a drop-i
 
 **Individual steps:**
 ```fish
-# Format check
-cargo fmt --all -- --check
+# Format, then check
+cargo rake fmt
 
-# Clippy (nightly, all feature combinations)
-cargo matrix -c nightly clippy --all-targets -- -Dwarnings
+# Clippy (all feature combinations; full lint set only fires on a nightly toolchain)
+cargo rake clippy
 
 # Build all feature combinations
-cargo matrix build
+cargo rake build
 
 # Test all feature combinations
-cargo matrix test
+cargo rake test
 
 # Docs (per crate, with relevant features)
-cargo doc -p vergen-lib -F build,cargo,git,rustc,si
-cargo doc -p vergen -F build,cargo,emit_and_set,rustc,si
-cargo doc -p vergen-gix -F build,cargo,emit_and_set,rustc,si
+cargo rake docs
 ```
 
 **Running a single test:**
@@ -107,7 +105,7 @@ cargo test -p vergen-gix --features build,cargo,git,rustc,si <test_name>
 
 **Code coverage (generates `lcov.info` and HTML report):**
 ```fish
-scripts/run_code_cov.fish
+cargo rake coverage
 ```
 Requires `cargo-llvm-cov`.
 
