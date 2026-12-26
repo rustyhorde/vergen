@@ -131,7 +131,7 @@ Each crate uses `cargo-matrix` with named channels (`default`, `nightly`, `llvm-
 
 ## MSRV
 
-1.96.0 — enforced in every crate's `rust-version` field and tested in CI. (Raised from 1.95.0 in #519.)
+1.97.0 — enforced in every crate's `rust-version` field and tested in CI. (Raised from 1.96.0 because `cargo-platform` 0.3.5, pulled in by `cargo_metadata`, requires 1.97.)
 
 ## Advisories
 
