@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [vergen-lib, vergen, vergen-git2, vergen-gitcl, vergen-gix, vergen-pretty]
-        channel: ["1.96.0", "nightly"]
+        channel: ["1.97.0", "nightly"]
     # main
     uses: rustyhorde/workflows/.github/workflows/test-all-features.yml@7a073ab416038755f63ff549d1331c9644d37cd7
     with:
